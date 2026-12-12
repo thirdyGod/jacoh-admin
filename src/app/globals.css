@@ -1,0 +1,174 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@theme {
+  --font-sans: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  :root {
+    --background: #F5EFE6;
+    --foreground: #2B1A1F;
+    --card: #FFFFFF;
+    --card-foreground: #2B1A1F;
+    --popover: #FFFFFF;
+    --popover-foreground: #2B1A1F;
+    --primary: #5A1A2E;
+    --primary-foreground: #FFFFFF;
+    --secondary: #FBF8F3;
+    --secondary-foreground: #2B1A1F;
+    --muted: #F3ECE2;
+    --muted-foreground: #6B5A5F;
+    --accent: #D4622B;
+    --accent-foreground: #FFFFFF;
+    --destructive: #B3382C;
+    --destructive-foreground: #FFFFFF;
+    --border: #E6DCD0;
+    --input: #E6DCD0;
+    --ring: #D4622B;
+    --radius: 0.5rem;
+
+    --sidebar: #5A1A2E;
+    --sidebar-foreground: #F5EFE6;
+    --sidebar-primary: #D4622B;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #6E2239;
+    --sidebar-accent-foreground: #FFFFFF;
+    --sidebar-border: #45131F;
+    --sidebar-ring: #D4622B;
+
+    --chart-1: #5A1A2E;
+    --chart-2: #D4622B;
+    --chart-3: #A8556B;
+    --chart-4: #E8A06F;
+    --chart-5: #8C6B5D;
+
+    /* Custom tokens */
+    --jacoh-cream: #F5EFE6;
+    --jacoh-surface: #FFFFFF;
+    --jacoh-surface-hover: #FBF8F3;
+    --jacoh-maroon: #5A1A2E;
+    --jacoh-maroon-dark: #45131F;
+    --jacoh-orange: #D4622B;
+    --jacoh-orange-light: #F6DCCB;
+    --jacoh-text-primary: #2B1A1F;
+    --jacoh-text-secondary: #6B5A5F;
+    --jacoh-border: #E6DCD0;
+  }
+
+  * {
+    border-color: #E6DCD0;
+  }
+
+  body {
+    background-color: #F5EFE6;
+    color: #2B1A1F;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Custom scrollbar matching brand */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #F5EFE6;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #E6DCD0;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #D4622B;
+  }
+}
+
+/* ─── Login Page Animations ───────────────────────────────────────────────── */
+@keyframes fadeInLeft {
+  from { opacity: 0; transform: translateX(-32px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes fadeInRight {
+  from { opacity: 0; transform: translateX(32px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-10px); }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(212, 98, 43, 0); }
+  50%       { box-shadow: 0 0 0 8px rgba(212, 98, 43, 0.12); }
+}
+@keyframes orbDrift {
+  0%   { transform: translate(0, 0) scale(1); }
+  33%  { transform: translate(20px, -30px) scale(1.05); }
+  66%  { transform: translate(-15px, 15px) scale(0.97); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes orbDrift2 {
+  0%   { transform: translate(0, 0) scale(1); }
+  33%  { transform: translate(-25px, 20px) scale(1.08); }
+  66%  { transform: translate(18px, -12px) scale(0.95); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+.animate-fade-in-left {
+  animation: fadeInLeft 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-fade-in-right {
+  animation: fadeInRight 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+}
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-float-slow {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+.animate-pulse-glow {
+  animation: pulseGlow 2.5s ease-in-out infinite;
+}
+.animate-orb-drift {
+  animation: orbDrift 12s ease-in-out infinite;
+}
+.animate-orb-drift-2 {
+  animation: orbDrift2 16s ease-in-out infinite;
+}
+
+/* ─── Page Transition ─────────────────────────────────────────────────────── */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Progress bar flash */
+@keyframes progressFlash {
+  0%   { transform: scaleX(0); opacity: 1; }
+  70%  { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+.animate-progress-flash {
+  transform-origin: left;
+  animation: progressFlash 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
