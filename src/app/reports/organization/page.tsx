@@ -40,6 +40,7 @@ export default function OrganizationReportPage() {
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [selectedOrg, setSelectedOrg] = useState<string>('');
   const [reportPeriod, setReportPeriod] = useState<'monthly' | 'annual'>('monthly');
+  const [selectedYear, setSelectedYear] = useState<string>('');
   const [reportData, setReportData] = useState<OrgReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -65,14 +66,17 @@ export default function OrganizationReportPage() {
     if (!selectedOrg) return;
     setIsLoading(true);
     try {
-      const data = await reportService.getOrgReport(selectedOrg);
+      const data = await reportService.getOrgReport(selectedOrg, selectedYear || undefined);
       setReportData(data);
+      if (data && !selectedYear) {
+        setSelectedYear(data.selected_year);
+      }
     } catch {
       toast.error('Failed to load organization financial report.');
     } finally {
       setIsLoading(false);
     }
-  }, [selectedOrg]);
+  }, [selectedOrg, selectedYear]);
 
   useEffect(() => {
     loadReport();
@@ -151,8 +155,8 @@ export default function OrganizationReportPage() {
   ];
 
   const avgOrderValue =
-    reportData && reportData.transaction_count > 0
-      ? reportData.total_revenue / reportData.transaction_count
+    reportData && reportData.completed_count > 0
+      ? reportData.total_revenue / reportData.completed_count
       : 0;
 
   return (
@@ -213,16 +217,24 @@ export default function OrganizationReportPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <KPICard
-          title="Division Revenue"
+          title="Division Net Revenue"
           value={reportData ? formatCurrency(reportData.total_revenue) : '₱0.00'}
           icon={<DollarSign className="w-5 h-5" />}
-          subtitle="All completed settlements"
+          subtitle={
+            reportData && reportData.approved_refunds > 0
+              ? `Gross ${formatCurrency(reportData.gross_revenue)} − Refunds ${formatCurrency(reportData.approved_refunds)}`
+              : 'All completed settlements'
+          }
         />
         <KPICard
           title="Total Transactions"
-          value={reportData?.transaction_count ?? 0}
+          value={reportData ? reportData.transaction_count.toLocaleString() : '0'}
           icon={<Receipt className="w-5 h-5" />}
-          subtitle="Processed orders to date"
+          subtitle={
+            reportData
+              ? `${reportData.completed_count.toLocaleString()} Completed · ${reportData.refunded_count} Refunded · ${reportData.pending_count} Pending · ${reportData.cancelled_count} Cancelled`
+              : 'Processed orders to date'
+          }
         />
         <KPICard
           title="Average Order Value"
@@ -239,16 +251,28 @@ export default function OrganizationReportPage() {
             <h3 className="text-sm font-bold text-[#5A1A2E] flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-[#D4622B]" />
               {reportPeriod === 'monthly'
-                ? 'Revenue Over Time (Past 6 Months)'
-                : 'Annual Revenue Summary (Past 5 Years)'}
+                ? `Monthly Revenue (${reportData?.selected_year ?? ''})`
+                : 'Annual Revenue Summary'}
             </h3>
             <p className="text-xs text-[#6B5A5F]">
               {reportPeriod === 'monthly'
-                ? 'Monthly revenue settlement trajectory'
+                ? 'Full 12-month revenue settlement trajectory (Jan – Dec)'
                 : 'Year-over-year revenue settlement trajectory'}
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {reportPeriod === 'monthly' && reportData && reportData.available_years.length > 0 && (
+              <select
+                value={reportData.selected_year}
+                onChange={(e) => setSelectedYear(e.target.value)}
+                className="bg-white border border-[#E6DCD0] rounded-lg px-2.5 py-1 text-xs font-bold text-[#5A1A2E] focus:outline-none cursor-pointer"
+                aria-label="Select report year"
+              >
+                {reportData.available_years.map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            )}
             <div className="inline-flex items-center rounded-lg bg-[#F5EFE6] p-0.5 border border-[#E6DCD0]">
               <button
                 type="button"

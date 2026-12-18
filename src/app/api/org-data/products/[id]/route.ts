@@ -10,6 +10,8 @@ interface PatchProductBody {
   sku?: string;
   description?: string;
   price?: number;
+  cost?: number;
+  category_id?: string;
   category_name?: string;
   status?: 'active' | 'inactive';
   variants?: { size: string; color: string; sku_suffix: string }[];
@@ -54,39 +56,61 @@ export async function PATCH(
 
   const patch: Row = {};
   if (typeof body.name === 'string' && body.name.trim()) patch.name = body.name.trim();
-  if (typeof body.sku === 'string' && body.sku.trim()) patch.sku = body.sku.trim();
   if (typeof body.description === 'string') patch.description = body.description;
   if (typeof body.price === 'number' && Number.isFinite(body.price)) patch.price = body.price;
-  if (typeof body.category_name === 'string' && STRAND_CATEGORIES.has(body.category_name)) {
-    patch.category = body.category_name;
-  }
-  if (body.status === 'active' || body.status === 'inactive') {
-    patch.status = body.status;
-  }
 
-  if (Array.isArray(body.variants) && body.variants.length > 0) {
-    const baseSku = typeof patch.sku === 'string' ? patch.sku : '';
-    const unitPrice = typeof patch.price === 'number' ? patch.price : 0;
-    patch.has_variants = body.variants.length > 1;
-    patch.variants = body.variants.map((v, i) => {
-      const label = [v.size, v.color]
-        .map((s) => s.trim())
-        .filter((s) => s && s !== 'Default')
-        .join(' / ') || 'Standard';
-      const suffix = v.sku_suffix.trim();
-      const variantSku = suffix
-        ? baseSku && !suffix.toUpperCase().startsWith(baseSku.toUpperCase())
-          ? `${baseSku}${suffix}`
-          : suffix
-        : baseSku;
-      return {
-        id: `v${i + 1}`,
-        sku: variantSku,
-        label,
-        price: unitPrice,
-        stock: 0,
-      };
-    });
+  if (cfg.schema === 'apparel') {
+    if (typeof body.cost === 'number' && Number.isFinite(body.cost)) patch.cost_price = body.cost;
+    if (typeof body.sku === 'string' && body.sku.trim()) patch.sku = body.sku.trim();
+    if (typeof body.category_name === 'string' && body.category_name.trim()) {
+      patch.category = body.category_name.trim();
+    }
+    if (body.status === 'active' || body.status === 'inactive') {
+      patch.active = body.status === 'active' ? 1 : 0;
+    }
+    patch.updated_at = new Date().toISOString();
+  } else if (cfg.schema === 'step') {
+    if (body.status === 'active' || body.status === 'inactive') {
+      patch.status = body.status;
+    }
+    if (typeof body.cost === 'number' && Number.isFinite(body.cost)) patch.cost_price = body.cost;
+    if (typeof body.category_id === 'string' && body.category_id.includes(':')) {
+      patch.category_id = body.category_id.slice(body.category_id.indexOf(':') + 1);
+    }
+    patch.updated_at = new Date().toISOString();
+  } else {
+    if (body.status === 'active' || body.status === 'inactive') {
+      patch.status = body.status;
+    }
+    if (typeof body.sku === 'string' && body.sku.trim()) patch.sku = body.sku.trim();
+    if (typeof body.category_name === 'string' && STRAND_CATEGORIES.has(body.category_name)) {
+      patch.category = body.category_name;
+    }
+
+    if (Array.isArray(body.variants) && body.variants.length > 0) {
+      const baseSku = typeof patch.sku === 'string' ? patch.sku : '';
+      const unitPrice = typeof patch.price === 'number' ? patch.price : 0;
+      patch.has_variants = body.variants.length > 1;
+      patch.variants = body.variants.map((v, i) => {
+        const label = [v.size, v.color]
+          .map((s) => s.trim())
+          .filter((s) => s && s !== 'Default')
+          .join(' / ') || 'Standard';
+        const suffix = v.sku_suffix.trim();
+        const variantSku = suffix
+          ? baseSku && !suffix.toUpperCase().startsWith(baseSku.toUpperCase())
+            ? `${baseSku}${suffix}`
+            : suffix
+          : baseSku;
+        return {
+          id: `v${i + 1}`,
+          sku: variantSku,
+          label,
+          price: unitPrice,
+          stock: 0,
+        };
+      });
+    }
   }
 
   if (Object.keys(patch).length === 0) {

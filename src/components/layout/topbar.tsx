@@ -13,6 +13,7 @@ import {
   Lock,
   Clock,
   ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -36,9 +37,12 @@ import { formatRelativeTime } from '@/lib/utils';
 
 interface TopbarProps {
   onOpenMobileMenu: () => void;
+  onSyncNow?: () => void;
+  isSyncing?: boolean;
+  syncVersion?: number;
 }
 
-export function Topbar({ onOpenMobileMenu }: TopbarProps) {
+export function Topbar({ onOpenMobileMenu, onSyncNow, isSyncing = false, syncVersion = 0 }: TopbarProps) {
   const { session, logout, selectedOrgId, setSelectedOrgId } = useAuth();
   const router = useRouter();
 
@@ -63,7 +67,7 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
       }
     }
     loadNotifications();
-  }, []);
+  }, [syncVersion]);
 
   const totalAlertCount = lowStockItems.length + lockedUsers.length;
 
@@ -102,16 +106,30 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
         </form>
       </div>
 
-      {/* Right controls: Org filter, Notifications, User profile */}
-      <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
+      {/* Right controls: Sync Live, Org filter, Notifications, User profile */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* One-Click Live Sync Button */}
+        {onSyncNow && (
+          <button
+            type="button"
+            onClick={onSyncNow}
+            disabled={isSyncing}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0] text-xs font-bold text-[#5A1A2E] hover:border-[#D4622B] hover:text-[#D4622B] transition-colors disabled:opacity-60 cursor-pointer"
+            title="Fetch latest live data from all connected divisions"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-[#D4622B]' : ''}`} />
+            <span className="hidden sm:inline">{isSyncing ? 'Syncing…' : 'Sync Live'}</span>
+          </button>
+        )}
+
         {/* Global Organization Filter */}
         <div className="hidden lg:flex items-center gap-2 bg-[#FBF8F3] border border-[#E6DCD0] rounded-xl px-3 py-1.5 transition-colors hover:border-[#D4622B]/40">
           <div className="w-2 h-2 rounded-full shrink-0" style={{
-            backgroundColor: selectedOrgId === 'aaaa1111-1111-1111-1111-111111111111'
+            backgroundColor: selectedOrgId === 'org-hair'
               ? '#D4622B'
-              : selectedOrgId === 'bbbb2222-2222-2222-2222-222222222222'
+              : selectedOrgId === 'org-shoe'
               ? '#A8556B'
-              : selectedOrgId === 'cccc3333-3333-3333-3333-333333333333'
+              : selectedOrgId === 'org-clothing'
               ? '#E8A06F'
               : '#5A1A2E'
           }} />
@@ -122,9 +140,9 @@ export function Topbar({ onOpenMobileMenu }: TopbarProps) {
             className="bg-transparent text-xs font-bold text-[#2B1A1F] focus:outline-none cursor-pointer pr-1"
           >
             <option value="all">All Organizations</option>
-            <option value="aaaa1111-1111-1111-1111-111111111111">Strand & Co. (HAIR)</option>
-            <option value="bbbb2222-2222-2222-2222-222222222222">JACOH Step (SHOE)</option>
-            <option value="cccc3333-3333-3333-3333-333333333333">JACOH Apparel (CLOTHING)</option>
+            <option value="org-hair">Strand & Co. (HAIR)</option>
+            <option value="org-shoe">JACOH STEP (SHOE)</option>
+            <option value="org-clothing">JACOH Apparel (CLOTHING)</option>
           </select>
         </div>
 

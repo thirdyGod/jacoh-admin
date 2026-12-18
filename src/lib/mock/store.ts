@@ -143,6 +143,34 @@ export const store = {
     persist();
   },
 
+  // Build a sanitized snapshot object for JSON download / backup
+  exportSnapshot: () => {
+    const s = getStore();
+    return {
+      exported_at: new Date().toISOString(),
+      counts: {
+        organizations: s.organizations.length,
+        categories: s.categories.length,
+        products: s.products.length,
+        productVariants: s.productVariants.length,
+        inventory: s.inventory.length,
+        customers: s.customers.length,
+        transactions: s.transactions.length,
+        transactionItems: s.transactionItems.length,
+        users: s.users.length,
+      },
+      organizations: s.organizations,
+      categories: s.categories,
+      products: s.products,
+      productVariants: s.productVariants,
+      inventory: s.inventory,
+      customers: s.customers,
+      transactions: s.transactions,
+      transactionItems: s.transactionItems,
+      users: s.users.map(({ password_hash: _pw, ...safeUser }) => safeUser),
+    };
+  },
+
   // Reset to initial data
   reset: (): void => {
     _store = getInitialData();

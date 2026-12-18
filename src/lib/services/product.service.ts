@@ -128,6 +128,8 @@ export async function updateProduct(id: string, input: Partial<ProductFormInput>
         sku: productFields.sku,
         description: productFields.description,
         price: productFields.price,
+        cost: productFields.cost,
+        category_id: catId,
         category_name: categoryName,
         variants,
       }),

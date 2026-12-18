@@ -16,39 +16,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { session, isLoading, logout } = useAuth();
   const pathname = usePathname();
   const [syncedFor, setSyncedFor] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncVersion, setSyncVersion] = useState(0);
   const sessionKey = session ? `${session.user_id}:${session.logged_in_at}` : null;
 
-  // Pull live data from every connected division's Supabase project.
-  useEffect(() => {
-    if (!sessionKey) return;
-    let cancelled = false;
-    (async () => {
+  const fetchLiveOrgData = useCallback(
+    async (manual = false) => {
+      setIsSyncing(true);
       try {
         const res = await fetch('/api/org-data', { cache: 'no-store' });
         if (res.status === 401) {
-          if (!cancelled) await logout();
+          await logout();
           return;
         }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        if (cancelled) return;
         store.hydrateRemote(data);
+        setSyncVersion((v) => v + 1);
+        if (data.from_snapshot) {
+          toast.info('Offline mode: loaded local snapshot', {
+            description: data.fetched_at
+              ? `Last synced ${new Date(data.fetched_at).toLocaleString()}`
+              : 'Showing cached division data.',
+          });
+        } else if (manual) {
+          const count = Array.isArray(data.connected) ? data.connected.length : 0;
+          toast.success(`Synced live data from ${count} division${count === 1 ? '' : 's'}`);
+        }
         for (const e of (data.errors ?? []) as { org_code: string; message: string }[]) {
           toast.error(`Could not load ${e.org_code} data`, { description: e.message });
         }
       } catch (err) {
-        if (!cancelled) {
-          toast.error('Could not load organization data', {
-            description: err instanceof Error ? err.message : undefined,
-          });
-        }
+        toast.error('Could not load organization data', {
+          description: err instanceof Error ? err.message : undefined,
+        });
       } finally {
-        if (!cancelled) setSyncedFor(sessionKey);
+        setIsSyncing(false);
       }
+    },
+    [logout],
+  );
+
+  // Pull live data from every connected division's Supabase project on login.
+  useEffect(() => {
+    if (!sessionKey) return;
+    let cancelled = false;
+    (async () => {
+      await fetchLiveOrgData(false);
+      if (!cancelled) setSyncedFor(sessionKey);
     })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionKey]);
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionKey, fetchLiveOrgData]);
 
   const handleCollapsedChange = useCallback((collapsed: boolean) => {
     setSidebarCollapsed(collapsed);
@@ -89,10 +109,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-64',
         )}
       >
-        <Topbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+        <Topbar
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onSyncNow={() => fetchLiveOrgData(true)}
+          isSyncing={isSyncing}
+          syncVersion={syncVersion}
+        />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full max-w-[1536px] mx-auto min-w-0">
-          <PageTransition>{children}</PageTransition>
+          <PageTransition key={syncVersion}>{children}</PageTransition>
         </main>
       </div>
     </div>

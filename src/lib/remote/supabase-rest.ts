@@ -4,7 +4,12 @@ export type Row = Record<string, unknown>;
 
 const PAGE_SIZE = 1000;
 
-export async function fetchAllRows(url: string, key: string, table: string): Promise<Row[]> {
+export async function fetchAllRows(
+  url: string,
+  key: string,
+  table: string,
+  select = '*',
+): Promise<Row[]> {
   const base = url.replace(/\/+$/, '');
   const rows: Row[] = [];
   let from = 0;
@@ -20,7 +25,7 @@ export async function fetchAllRows(url: string, key: string, table: string): Pro
       headers.Authorization = `Bearer ${key}`;
     }
 
-    const res = await fetch(`${base}/rest/v1/${table}?select=*`, {
+    const res = await fetch(`${base}/rest/v1/${table}?select=${encodeURIComponent(select)}`, {
       headers,
       cache: 'no-store',
     });

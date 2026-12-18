@@ -1,6 +1,6 @@
 import type { OrgCode } from '@/types';
 
-export type RemoteSchema = 'strand';
+export type RemoteSchema = 'strand' | 'step' | 'apparel';
 
 export interface RemoteOrgConfig {
   org_code: OrgCode;
@@ -35,12 +35,13 @@ export function getRemoteOrgs(): RemoteOrgConfig[] {
     {
       org_code: 'SHOE',
       organization_id: 'org-shoe',
-      org_name: 'JACOH Step',
-      description: 'Footwear division.',
-      contact_email: '',
-      contact_phone: '',
-      address: '',
-      schema: 'strand',
+      org_name: 'JACOH STEP',
+      description: 'Step into your style',
+      contact_email: 'hello@jacohstep.com',
+      contact_phone: '+63 917 555 0190',
+      address: 'Bacolod City, Negros Occidental',
+      website_url: 'https://jacoh-step.vercel.app/',
+      schema: 'step',
       url: process.env.SHOE_SUPABASE_URL,
       key: process.env.SHOE_SUPABASE_KEY,
     },
@@ -48,11 +49,12 @@ export function getRemoteOrgs(): RemoteOrgConfig[] {
       org_code: 'CLOTHING',
       organization_id: 'org-clothing',
       org_name: 'JACOH Apparel',
-      description: 'Apparel division.',
-      contact_email: '',
-      contact_phone: '',
-      address: '',
-      schema: 'strand',
+      description: 'Streetwear for everyday expression.',
+      contact_email: 'andreibiescas02@gmail.com',
+      contact_phone: '09917521596',
+      address: 'JACOH Apparel Store, Talisay City, Negros Occidental, Philippines',
+      website_url: 'https://jacoh.vercel.app/',
+      schema: 'apparel',
       url: process.env.CLOTHING_SUPABASE_URL,
       key: process.env.CLOTHING_SUPABASE_KEY,
     },

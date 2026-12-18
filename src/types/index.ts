@@ -105,6 +105,7 @@ export interface Transaction {
   total_amount: number;
   payment_method: PaymentMethod;
   status: TransactionStatus;
+  refunded_amount?: number;
   transaction_at: string;
 }
 
@@ -221,10 +222,18 @@ export interface AnnualSalesData {
 export interface OrgReportData {
   organization: Organization;
   total_revenue: number;
+  gross_revenue: number;
+  approved_refunds: number;
   transaction_count: number;
+  completed_count: number;
+  pending_count: number;
+  refunded_count: number;
+  cancelled_count: number;
   top_products: TopProductData[];
   sales_over_time: SalesOverTimeData[];
   annual_sales: AnnualSalesData[];
+  available_years: string[];
+  selected_year: string;
   low_stock_items: InventoryWithProduct[];
 }
 
@@ -269,6 +278,8 @@ export interface ConsolidatedReportData {
   org_revenues: OrgRevenueData[];
   monthly_sales: MonthlySalesData[];
   annual_sales: AnnualConsolidatedSalesData[];
+  available_years: string[];
+  selected_year: string;
   revenue_share: RevenueShareData[];
   top_products: ConsolidatedTopProductData[];
 }
@@ -287,4 +298,71 @@ export interface AuthSession {
   role_name: RoleName;
   organization_id: string | null;
   logged_in_at: string;
+}
+
+export interface TopProductDetail {
+  product_id: string;
+  name: string;
+  sku: string;
+  category_name: string;
+  organization_id: string;
+  org_name: string;
+  org_code: OrgCode;
+  units_sold: number;
+  revenue: number;
+  cost: number;
+  profit: number;
+  margin_pct: number;
+  stock_left: number;
+}
+
+export interface TopCustomerDetail {
+  customer_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  organization_id: string;
+  org_name: string;
+  org_code: OrgCode;
+  order_count: number;
+  total_spent: number;
+  aov: number;
+  last_order_at: string;
+}
+
+export interface CompanyPerformanceScorecard {
+  organization_id: string | null;
+  org_code: OrgCode | 'ALL';
+  org_name: string;
+  health_score: number;
+  grade: 'Excellent' | 'Healthy' | 'Needs Attention';
+  net_revenue: number;
+  gross_profit: number;
+  gross_margin_pct: number;
+  market_share_pct: number;
+  total_orders: number;
+  completed_orders: number;
+  refunded_orders: number;
+  cancelled_orders: number;
+  completion_rate_pct: number;
+  refund_rate_pct: number;
+  aov: number;
+  stock_health_pct: number;
+  low_stock_count: number;
+  repeat_customer_rate_pct: number;
+}
+
+export interface PaymentMixItem {
+  method: string;
+  count: number;
+  amount: number;
+  pct: number;
+}
+
+export interface ExecutiveDashboardInsights {
+  overall_scorecard: CompanyPerformanceScorecard;
+  company_scorecards: CompanyPerformanceScorecard[];
+  top_products_by_org: Record<string, TopProductDetail[]>;
+  top_customers_by_org: Record<string, TopCustomerDetail[]>;
+  payment_mix: PaymentMixItem[];
 }

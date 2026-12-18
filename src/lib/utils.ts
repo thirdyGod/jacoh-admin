@@ -105,6 +105,21 @@ export function exportToCSV(data: Record<string, unknown>[], filename: string): 
   URL.revokeObjectURL(url);
 }
 
+export function exportToJSON(data: unknown, filename: string): void {
+  if (typeof window === 'undefined') return;
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: 'application/json;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${filename}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export function searchFilter<T>(items: T[], query: string, fields: (keyof T)[]): T[] {
   if (!query.trim()) return items;
   const lower = query.toLowerCase();

@@ -16,6 +16,9 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Download } from 'lucide-react';
+import { store } from '@/lib/mock/store';
+import { exportToJSON } from '@/lib/utils';
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<SystemSetting[]>([]);
@@ -95,6 +98,20 @@ export default function SettingsPage() {
         title="System Settings"
         subtitle="Manage centralized configuration parameters, taxation rules, and administrative defaults"
         breadcrumbs={[{ label: 'System' }, { label: 'Settings' }]}
+        action={
+          <AppButton
+            variant="secondary"
+            size="md"
+            onClick={() => {
+              const snap = store.exportSnapshot();
+              exportToJSON(snap, `jacoh-enterprise-data-${new Date().toISOString().slice(0, 10)}`);
+              toast.success('Full enterprise JSON backup downloaded');
+            }}
+          >
+            <Download className="w-4 h-4 mr-1.5" />
+            Download JSON Backup
+          </AppButton>
+        }
       />
 
       <div className="max-w-3xl">

@@ -36,20 +36,22 @@ import { toast } from 'sonner';
 export default function ConsolidatedReportPage() {
   const [reportData, setReportData] = useState<ConsolidatedReportData | null>(null);
   const [reportPeriod, setReportPeriod] = useState<'monthly' | 'annual'>('monthly');
-  const [dateRange, setDateRange] = useState<'all' | 'last3' | 'last1'>('all');
+  const [selectedYear, setSelectedYear] = useState<string>('');
+  const [dateRange, setDateRange] = useState<'all' | 'last6' | 'last3'>('all');
   const [isLoading, setIsLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await reportService.getConsolidatedReport();
+      const data = await reportService.getConsolidatedReport(selectedYear || undefined);
       setReportData(data);
+      if (!selectedYear) setSelectedYear(data.selected_year);
     } catch {
       toast.error('Failed to load consolidated company reports.');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [selectedYear]);
 
   useEffect(() => {
     loadData();
@@ -70,11 +72,11 @@ export default function ConsolidatedReportPage() {
   // Filter monthly sales based on selected date range
   const filteredMonthlySales = React.useMemo(() => {
     if (!reportData) return [];
-    if (dateRange === 'last1') {
-      return reportData.monthly_sales.slice(-1);
-    }
     if (dateRange === 'last3') {
       return reportData.monthly_sales.slice(-3);
+    }
+    if (dateRange === 'last6') {
+      return reportData.monthly_sales.slice(-6);
     }
     return reportData.monthly_sales;
   }, [reportData, dateRange]);
@@ -155,20 +157,34 @@ export default function ConsolidatedReportPage() {
               </button>
             </div>
 
-            {/* Date Range Selector (Monthly only) */}
-            {reportPeriod === 'monthly' && (
-              <div className="flex items-center gap-2 bg-white border border-[#E6DCD0] rounded-lg px-3 py-1.5 shadow-2xs">
-                <Calendar className="w-3.5 h-3.5 text-[#5A1A2E]" />
-                <select
-                  value={dateRange}
-                  onChange={(e) => setDateRange(e.target.value as any)}
-                  className="bg-transparent text-xs font-semibold text-[#2B1A1F] focus:outline-none cursor-pointer"
-                >
-                  <option value="all">Full 6 Months</option>
-                  <option value="last3">Last 3 Months</option>
-                  <option value="last1">Current Month</option>
-                </select>
-              </div>
+            {/* Year & Date Range Selectors (Monthly only) */}
+            {reportPeriod === 'monthly' && reportData && (
+              <>
+                <div className="flex items-center gap-2 bg-white border border-[#E6DCD0] rounded-lg px-3 py-1.5 shadow-2xs">
+                  <Calendar className="w-3.5 h-3.5 text-[#5A1A2E]" />
+                  <select
+                    value={reportData.selected_year}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                    className="bg-transparent text-xs font-bold text-[#5A1A2E] focus:outline-none cursor-pointer"
+                    aria-label="Select year"
+                  >
+                    {reportData.available_years.map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center gap-2 bg-white border border-[#E6DCD0] rounded-lg px-3 py-1.5 shadow-2xs">
+                  <select
+                    value={dateRange}
+                    onChange={(e) => setDateRange(e.target.value as 'all' | 'last6' | 'last3')}
+                    className="bg-transparent text-xs font-semibold text-[#2B1A1F] focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">Full 12 Months</option>
+                    <option value="last6">Jul – Dec</option>
+                    <option value="last3">Q4 (Oct – Dec)</option>
+                  </select>
+                </div>
+              </>
             )}
 
             <AppButton variant="secondary" size="md" onClick={handleExportCSV}>
