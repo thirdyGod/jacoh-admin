@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import type { AuthSession } from '@/types';
 import * as authService from '@/lib/services/auth.service';
@@ -8,8 +8,8 @@ import * as authService from '@/lib/services/auth.service';
 interface AuthContextType {
   session: AuthSession | null;
   isLoading: boolean;
-  login: (accessCode: string) => Promise<{ success: boolean; error?: string }>;
-  logout: () => Promise<void>;
+  login: (accessCode: string, totpCode?: string) => Promise<authService.LoginResult>;
+  logout: (reason?: 'idle' | 'expired') => Promise<void>;
   selectedOrgId: string | null;
   setSelectedOrgId: (orgId: string | null) => void;
 }
@@ -24,10 +24,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    // Check session on mount
-    const current = authService.getSession();
-    setSession(current);
-    setIsLoading(false);
+    let active = true;
+    (async () => {
+      const current = authService.getSession();
+      if (current) {
+        // Verify localStorage session against the httpOnly server cookie
+        const status = await authService.fetchAuthStatus();
+        if (!active) return;
+        if (status && !status.authenticated) {
+          authService.clearLocalSession();
+          setSession(null);
+          setIsLoading(false);
+          return;
+        }
+      }
+      if (!active) return;
+      setSession(current);
+      setIsLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -40,21 +57,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [session, isLoading, pathname, router]);
 
-  const login = async (accessCode: string) => {
-    const res = await authService.login(accessCode);
-    if (res.success && res.session) {
-      setSession(res.session);
-      router.push('/dashboard');
-      return { success: true };
-    }
-    return { success: false, error: res.error };
-  };
+  const login = useCallback(
+    async (accessCode: string, totpCode?: string) => {
+      const res = await authService.login(accessCode, totpCode);
+      if (res.success && res.session) {
+        setSession(res.session);
+        router.push('/dashboard');
+        return res;
+      }
+      return res;
+    },
+    [router],
+  );
 
-  const logout = async () => {
-    await authService.logout();
-    setSession(null);
-    router.push('/login');
-  };
+  const logout = useCallback(
+    async (reason?: 'idle' | 'expired') => {
+      await authService.logout();
+      setSession(null);
+      router.push(reason ? `/login?reason=${reason}` : '/login');
+    },
+    [router],
+  );
 
   return (
     <AuthContext.Provider

@@ -1,16 +1,28 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/lib/auth/context';
+import * as authService from '@/lib/services/auth.service';
 import { OrgLogo } from '@/components/shared/org-logo';
-import { KeyRound, AlertCircle, ShieldCheck, ArrowRight } from 'lucide-react';
+import {
+  KeyRound,
+  AlertCircle,
+  ShieldCheck,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Smartphone,
+  Info,
+  Lock,
+} from 'lucide-react';
 
 const loginSchema = z.object({
   accessCode: z.string().min(1, 'Access code is required'),
+  totpCode: z.string().optional(),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -18,7 +30,13 @@ type LoginFormData = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const { login } = useAuth();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
+  const [totpRequired, setTotpRequired] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [lockSecondsLeft, setLockSecondsLeft] = useState(0);
 
   const {
     register,
@@ -28,16 +46,75 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
     defaultValues: {
       accessCode: '',
+      totpCode: '',
     },
   });
 
+  // Read redirect reason (?reason=idle | ?reason=expired) without useSearchParams
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reason = params.get('reason');
+    if (reason === 'idle') {
+      setInfoMessage('You were signed out due to inactivity.');
+    } else if (reason === 'expired') {
+      setInfoMessage('Please sign in to access the administrator portal.');
+    }
+  }, []);
+
+  // Check whether 2FA (TOTP) or a temporary lockout is active
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const status = await authService.fetchAuthStatus();
+      if (!active || !status) return;
+      setTotpRequired(status.totpRequired);
+      if (status.lockedUntil > Date.now()) {
+        setLockedUntil(status.lockedUntil);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Live countdown when locked out
+  useEffect(() => {
+    if (lockedUntil <= Date.now()) {
+      setLockSecondsLeft(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+      setLockSecondsLeft(left);
+      if (left <= 0) {
+        setLockedUntil(0);
+        setErrorMessage(null);
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [lockedUntil]);
+
+  const isLockedOut = lockSecondsLeft > 0;
+  const formattedLockTime = `${Math.floor(lockSecondsLeft / 60)}:${String(lockSecondsLeft % 60).padStart(2, '0')}`;
+
+  const handleCapsCheck = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    setCapsLockOn(e.getModifierState('CapsLock'));
+  };
+
   const onSubmit = async (data: LoginFormData) => {
+    if (isLockedOut) return;
     setIsLoading(true);
     setErrorMessage(null);
+    setInfoMessage(null);
     try {
-      const result = await login(data.accessCode);
+      const result = await login(data.accessCode, data.totpCode?.trim() || undefined);
       if (!result.success) {
         setErrorMessage(result.error || 'Authentication failed');
+        if (result.lockedUntil && result.lockedUntil > Date.now()) {
+          setLockedUntil(result.lockedUntil);
+        }
       }
     } catch {
       setErrorMessage('An unexpected error occurred. Please try again.');
@@ -287,8 +364,44 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {/* Info Banner (idle timeout / session expired) */}
+          {infoMessage && !errorMessage && (
+            <div
+              className="mb-5 p-3.5 rounded-xl flex items-start gap-3 text-xs animate-fade-in-up"
+              style={{
+                background: 'rgba(90,26,46,0.06)',
+                border: '1px solid rgba(90,26,46,0.18)',
+                color: '#5A1A2E',
+              }}
+            >
+              <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#D4622B]" />
+              <span className="font-medium leading-snug">{infoMessage}</span>
+            </div>
+          )}
+
+          {/* Lockout Countdown Banner */}
+          {isLockedOut && (
+            <div
+              className="mb-5 p-4 rounded-xl flex items-start gap-3 text-xs animate-fade-in-up"
+              style={{
+                background: 'rgba(179,56,44,0.1)',
+                border: '1px solid rgba(179,56,44,0.28)',
+                color: '#B3382C',
+              }}
+            >
+              <Lock className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-bold">Sign-in temporarily locked</p>
+                <p className="leading-snug">
+                  Too many failed attempts. Please wait{' '}
+                  <span className="font-mono font-extrabold">{formattedLockTime}</span> before trying again.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Error Banner */}
-          {errorMessage && (
+          {errorMessage && !isLockedOut && (
             <div
               className="mb-5 p-4 rounded-xl flex items-start gap-3 text-sm animate-fade-in-up"
               style={{
@@ -310,23 +423,33 @@ export default function LoginPage() {
           >
             {/* Access Code */}
             <div className="space-y-1.5">
-              <label
-                className="block text-xs font-bold tracking-wide uppercase"
-                style={{ color: '#5A1A2E' }}
-              >
-                Access Code
-              </label>
+              <div className="flex items-center justify-between">
+                <label
+                  className="block text-xs font-bold tracking-wide uppercase"
+                  style={{ color: '#5A1A2E' }}
+                >
+                  Access Code
+                </label>
+                {capsLockOn && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#C98A1B]/15 text-[#9A670E] border border-[#C98A1B]/30">
+                    Caps Lock is ON
+                  </span>
+                )}
+              </div>
               <div className="relative">
                 <KeyRound
                   className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4"
                   style={{ color: '#A8908A' }}
                 />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  disabled={isLockedOut}
                   {...register('accessCode')}
+                  onKeyDown={handleCapsCheck}
+                  onKeyUp={handleCapsCheck}
                   placeholder="Enter access code"
-                  className="w-full h-12 pl-10 pr-4 rounded-xl text-sm transition-all duration-200 outline-none"
+                  className="w-full h-12 pl-10 pr-11 rounded-xl text-sm transition-all duration-200 outline-none disabled:opacity-60"
                   style={{
                     background: '#FFFFFF',
                     border: '1.5px solid #E6DCD0',
@@ -341,6 +464,15 @@ export default function LoginPage() {
                     e.target.style.boxShadow = 'none';
                   }}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#8A7570] hover:text-[#5A1A2E] transition-colors cursor-pointer"
+                  aria-label={showPassword ? 'Hide access code' : 'Show access code'}
+                  title={showPassword ? 'Hide access code' : 'Show access code'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
               {errors.accessCode && (
                 <p className="text-xs font-medium" style={{ color: '#B3382C' }}>
@@ -349,11 +481,52 @@ export default function LoginPage() {
               )}
             </div>
 
+            {/* Optional 2FA Authenticator Code (shown when ADMIN_TOTP_SECRET is configured) */}
+            {totpRequired && (
+              <div className="space-y-1.5">
+                <label
+                  className="block text-xs font-bold tracking-wide uppercase"
+                  style={{ color: '#5A1A2E' }}
+                >
+                  Authenticator Code (2FA)
+                </label>
+                <div className="relative">
+                  <Smartphone
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4"
+                    style={{ color: '#A8908A' }}
+                  />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    disabled={isLockedOut}
+                    {...register('totpCode')}
+                    placeholder="000000"
+                    className="w-full h-12 pl-10 pr-4 rounded-xl text-sm font-mono tracking-[0.35em] transition-all duration-200 outline-none disabled:opacity-60"
+                    style={{
+                      background: '#FFFFFF',
+                      border: '1.5px solid #E6DCD0',
+                      color: '#2B1A1F',
+                    }}
+                    onFocus={e => {
+                      e.target.style.border = '1.5px solid #D4622B';
+                      e.target.style.boxShadow = '0 0 0 3px rgba(212,98,43,0.12)';
+                    }}
+                    onBlur={e => {
+                      e.target.style.border = '1.5px solid #E6DCD0';
+                      e.target.style.boxShadow = 'none';
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
             {/* Submit button */}
             <div className="pt-1">
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isLoading || isLockedOut}
                 className="w-full h-12 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
                 style={{
                   background: isLoading

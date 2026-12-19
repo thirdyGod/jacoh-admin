@@ -7,6 +7,8 @@ import { emptyRemoteData, fetchStrandSchema } from '@/lib/remote/strand-adapter'
 import { fetchStepSchema } from '@/lib/remote/step-adapter';
 import { fetchApparelSchema } from '@/lib/remote/apparel-adapter';
 
+export const maxDuration = 60;
+
 const SNAPSHOT_DIR = path.join(process.cwd(), 'data');
 const SNAPSHOT_PATH = path.join(SNAPSHOT_DIR, 'latest-snapshot.json');
 

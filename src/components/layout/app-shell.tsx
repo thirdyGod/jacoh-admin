@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { store } from '@/lib/mock/store';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 import { PageTransition } from './page-transition';
+import { IdleTimeoutModal } from './idle-timeout-modal';
 import { OrgLogo } from '@/components/shared/org-logo';
 import { useAuth } from '@/lib/auth/context';
 import { usePathname } from 'next/navigation';
@@ -23,21 +24,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { session, isLoading, logout, selectedOrgId, setSelectedOrgId } = useAuth();
+  const logoutRef = useRef(logout);
+  useEffect(() => {
+    logoutRef.current = logout;
+  }, [logout]);
   const pathname = usePathname();
   const [syncedFor, setSyncedFor] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncVersion, setSyncVersion] = useState(0);
   const sessionKey = session ? `${session.user_id}:${session.logged_in_at}` : null;
 
-  const fetchLiveOrgData = useCallback(
-    async (manual = false) => {
-      setIsSyncing(true);
-      try {
-        const res = await fetch('/api/org-data', { cache: 'no-store' });
-        if (res.status === 401) {
-          await logout();
-          return;
-        }
+  const fetchLiveOrgData = useCallback(async (manual = false) => {
+    setIsSyncing(true);
+    try {
+      const res = await fetch('/api/org-data', { cache: 'no-store' });
+      if (res.status === 401) {
+        await logoutRef.current();
+        return;
+      }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         store.hydrateRemote(data);
@@ -63,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setIsSyncing(false);
       }
     },
-    [logout],
+    [],
   );
 
   // Pull live data from every connected division's Supabase project on login.
@@ -172,6 +176,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <PageTransition key={syncVersion}>{children}</PageTransition>
         </main>
       </div>
+
+      <IdleTimeoutModal onLogout={logout} />
     </div>
   );
 }

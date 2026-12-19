@@ -3,9 +3,33 @@ import type { AuthSession, User } from '@/types';
 import { generateId } from '@/lib/utils';
 
 const SESSION_KEY = 'jacoh-admin-session';
-const MAX_FAILED_ATTEMPTS = 5;
 
-export async function login(accessCode: string): Promise<{ success: boolean; session?: AuthSession; error?: string }> {
+export interface AuthStatus {
+  authenticated: boolean;
+  totpRequired: boolean;
+  lockedUntil: number;
+  remainingAttempts: number;
+}
+
+export interface LoginResult {
+  success: boolean;
+  session?: AuthSession;
+  error?: string;
+  lockedUntil?: number;
+  remainingAttempts?: number;
+}
+
+export async function fetchAuthStatus(): Promise<AuthStatus | null> {
+  try {
+    const res = await fetch('/api/auth/login', { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as AuthStatus;
+  } catch {
+    return null;
+  }
+}
+
+export async function login(accessCode: string, totpCode?: string): Promise<LoginResult> {
   const roles = store.getRoles();
   const superAdminRole = roles.find(r => r.role_name === 'super_admin');
   if (!superAdminRole) {
@@ -19,41 +43,36 @@ export async function login(accessCode: string): Promise<{ success: boolean; ses
     return { success: false, error: 'Administrator account not found.' };
   }
 
-  if (user.status === 'locked') {
-    return { success: false, error: 'Account is locked. Contact an administrator.' };
-  }
-
-  if (user.status === 'inactive') {
-    return { success: false, error: 'Account is inactive.' };
-  }
-
   const res = await fetch('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ accessCode }),
+    body: JSON.stringify({ accessCode, totpCode }),
   });
 
-  if (!res.ok) {
-    // Increment failed attempts
-    const updated = users.map(u => {
-      if (u.user_id === user.user_id) {
-        const newAttempts = u.failed_attempts + 1;
-        return {
-          ...u,
-          failed_attempts: newAttempts,
-          status: newAttempts >= MAX_FAILED_ATTEMPTS ? 'locked' as const : u.status,
-        };
-      }
-      return u;
-    });
-    store.setUsers(updated);
+  const payload = (await res.json().catch(() => ({}))) as {
+    valid?: boolean;
+    error?: string;
+    lockedUntil?: number;
+    remainingAttempts?: number;
+  };
 
-    const remaining = MAX_FAILED_ATTEMPTS - (user.failed_attempts + 1);
-    if (remaining <= 0) {
-      await logActivity(user.user_id, null, 'account_locked', 'user', user.user_id, 'Account locked after 5 failed attempts');
-      return { success: false, error: 'Account has been locked due to too many failed attempts.' };
+  if (!res.ok || !payload.valid) {
+    if (payload.lockedUntil && payload.lockedUntil > Date.now()) {
+      await logActivity(
+        user.user_id,
+        null,
+        'account_locked',
+        'user',
+        user.user_id,
+        'Sign-in temporarily locked after failed attempts'
+      );
     }
-    return { success: false, error: `Invalid access code. ${remaining} attempt(s) remaining.` };
+    return {
+      success: false,
+      error: payload.error || 'Invalid credentials.',
+      lockedUntil: payload.lockedUntil ?? 0,
+      remainingAttempts: payload.remainingAttempts,
+    };
   }
 
   const role = superAdminRole;
@@ -95,6 +114,12 @@ export async function logout(): Promise<void> {
   if (typeof window !== 'undefined') {
     localStorage.removeItem(SESSION_KEY);
     await fetch('/api/auth/login', { method: 'DELETE' }).catch(() => undefined);
+  }
+}
+
+export function clearLocalSession(): void {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(SESSION_KEY);
   }
 }
 
