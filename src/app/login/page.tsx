@@ -19,6 +19,7 @@ import {
   Info,
   Lock,
   CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 
 const loginSchema = z.object({
@@ -205,9 +206,27 @@ export default function LoginPage() {
   };
 
   const orgs = [
-    { code: 'HAIR', name: 'Strand & Co. by JACOH', dot: '#D4622B' },
-    { code: 'SHOE', name: 'JACOH Step', dot: '#A8556B' },
-    { code: 'CLOTHING', name: 'JACOH Apparel', dot: '#E8A06F' },
+    {
+      code: 'HAIR',
+      name: 'Strand & Co. by JACOH',
+      dot: '#D4622B',
+      url: 'https://strandnco.vercel.app/',
+      domain: 'strandnco.vercel.app',
+    },
+    {
+      code: 'SHOE',
+      name: 'JACOH Step',
+      dot: '#A8556B',
+      url: 'https://jacoh-step.vercel.app/',
+      domain: 'jacoh-step.vercel.app',
+    },
+    {
+      code: 'CLOTHING',
+      name: 'JACOH Apparel',
+      dot: '#E8A06F',
+      url: 'https://jacoh.vercel.app/',
+      domain: 'jacoh.vercel.app',
+    },
   ];
 
   return (
@@ -318,23 +337,34 @@ export default function LoginPage() {
             <div className="flex-1 h-px bg-white/15" />
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-2">
             {orgs.map((org, i) => (
-              <div
+              <a
                 key={org.name}
-                className="flex items-center gap-4 group"
+                href={org.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-4 px-3 py-2 -mx-3 rounded-2xl hover:bg-white/10 transition-all duration-200 group cursor-pointer"
                 style={{ animationDelay: `${0.4 + i * 0.08}s` }}
               >
-                <OrgLogo
-                  orgCode={org.code}
-                  orgName={org.name}
-                  size="xl"
-                  className="shadow-md ring-1 ring-white/25 group-hover:scale-105 transition-transform"
-                />
-                <span className="text-white/90 text-lg font-semibold tracking-tight group-hover:text-white transition-colors">
-                  {org.name}
-                </span>
-              </div>
+                <div className="flex items-center gap-4 min-w-0">
+                  <OrgLogo
+                    orgCode={org.code}
+                    orgName={org.name}
+                    size="xl"
+                    className="shadow-md ring-1 ring-white/25 group-hover:scale-105 transition-transform"
+                  />
+                  <div className="min-w-0">
+                    <span className="block text-white/90 text-lg font-semibold tracking-tight group-hover:text-white transition-colors truncate">
+                      {org.name}
+                    </span>
+                    <span className="block text-xs text-[#F6DCCB]/55 group-hover:text-[#F6DCCB]/85 transition-colors truncate">
+                      {org.domain}
+                    </span>
+                  </div>
+                </div>
+                <ExternalLink className="w-4 h-4 text-[#F6DCCB]/40 group-hover:text-[#F6DCCB] group-hover:translate-x-0.5 transition-all shrink-0" />
+              </a>
             ))}
           </div>
         </div>
