@@ -150,11 +150,19 @@ export async function generateConsolidatedExecutivePDF(input: PdfReportInput): P
   const pageWidth = doc.internal.pageSize.getWidth();
   const contentWidth = pageWidth - 28; // 182mm
 
-  // Load Montserrat font (matching system UI) and transparent JACOH emblem
-  const [fontFamily, emblemDataUrl] = await Promise.all([
+  // Load Montserrat font (matching system UI), JACOH emblem, and division logos
+  const [fontFamily, emblemDataUrl, strandLogoUrl, stepLogoUrl, apparelLogoUrl] = await Promise.all([
     registerMontserratFont(doc),
     loadImageAsDataUrl('/jacoh-emblem-transparent.png'),
+    loadImageAsDataUrl('/logos/strand-logo.png'),
+    loadImageAsDataUrl('/logos/step-logo.png'),
+    loadImageAsDataUrl('/logos/apparel-logo.png'),
   ]);
+  const orgLogoMap: Record<string, string | null> = {
+    HAIR: strandLogoUrl,
+    SHOE: stepLogoUrl,
+    CLOTHING: apparelLogoUrl,
+  };
   doc.setFont(fontFamily, 'normal');
 
   // --- Branded Executive Header Banner ---
@@ -505,19 +513,32 @@ export async function generateConsolidatedExecutivePDF(input: PdfReportInput): P
     y = ensureSpace(doc, y, 42);
 
     // Division sub-header pill bar
+    const orgLogoData = orgLogoMap[(org.org_code || '').toUpperCase()] ?? null;
     doc.setFillColor(...WARM_TINT);
     doc.setDrawColor(...BORDER_TAN);
     doc.setLineWidth(0.25);
-    doc.roundedRect(14, y, contentWidth, 7.5, 1.5, 1.5, 'FD');
+    doc.roundedRect(14, y, contentWidth, 9, 1.5, 1.5, 'FD');
 
     doc.setFillColor(...BURGUNDY);
-    doc.roundedRect(14, y, 2.5, 7.5, 1, 1, 'F');
+    doc.roundedRect(14, y, 2.5, 9, 1, 1, 'F');
+
+    let labelX = 19;
+    if (orgLogoData) {
+      if ((org.org_code || '').toUpperCase() === 'HAIR') {
+        doc.setFillColor(255, 255, 255);
+        doc.roundedRect(18.5, y + 1.2, 6.6, 6.6, 1.2, 1.2, 'F');
+        doc.addImage(orgLogoData, 'PNG', 19.1, y + 1.8, 5.4, 5.4);
+      } else {
+        doc.addImage(orgLogoData, 'PNG', 18.5, y + 1.2, 6.6, 6.6);
+      }
+      labelX = 27.5;
+    }
 
     doc.setFont(fontFamily, 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(...BURGUNDY);
-    doc.text(`${org.org_name} (${org.org_code})`, 19, y + 5);
-    y += 10;
+    doc.text(`${org.org_name} (${org.org_code})`, labelX, y + 5.8);
+    y += 11.5;
 
     autoTable(doc, {
       startY: y,

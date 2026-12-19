@@ -211,25 +211,41 @@ export default function InventoryPage() {
         breadcrumbs={[{ label: 'Operations' }, { label: 'Inventory' }]}
       />
 
-      {/* KPI Cards Summary */}
+      {/* KPI Cards Summary (Clickable to Quick-Filter) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <KPICard
           title="Total Stock On Hand"
           value={`${totalStocked.toLocaleString()} units`}
           icon={<PackageCheck className="w-5 h-5" />}
           subtitle={`Across ${inventory.length} variant allocations`}
+          accentColor="#5A1A2E"
+          actionHint="Show All"
+          isActive={selectedStockFilter === 'all'}
+          onClick={() => setSelectedStockFilter('all')}
         />
         <KPICard
           title="Low Stock Alerts"
           value={lowStockCount}
           icon={<AlertTriangle className="w-5 h-5" />}
           subtitle="Inventory quantity ≤ reorder threshold"
+          accentColor="#C98A1B"
+          actionHint="Filter"
+          isActive={selectedStockFilter === 'low_stock'}
+          onClick={() =>
+            setSelectedStockFilter((prev) => (prev === 'low_stock' ? 'all' : 'low_stock'))
+          }
         />
         <KPICard
           title="Depleted Out of Stock"
           value={outOfStockCount}
           icon={<XCircle className="w-5 h-5" />}
           subtitle="Requires immediate warehouse replenishment"
+          accentColor="#B3382C"
+          actionHint="Filter"
+          isActive={selectedStockFilter === 'out_of_stock'}
+          onClick={() =>
+            setSelectedStockFilter((prev) => (prev === 'out_of_stock' ? 'all' : 'out_of_stock'))
+          }
         />
       </div>
 

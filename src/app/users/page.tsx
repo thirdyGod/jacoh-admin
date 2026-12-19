@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { KPICard } from '@/components/shared/kpi-card';
 import { AppButton } from '@/components/shared/app-button';
 import { DataTable, type Column } from '@/components/shared/data-table';
 import { OrgBadge } from '@/components/shared/org-badge';
@@ -24,6 +25,8 @@ import {
   ShieldCheck,
   Shield,
   UserCheck,
+  Lock,
+  UserX,
 } from 'lucide-react';
 import {
   Dialog,
@@ -52,6 +55,7 @@ export default function UsersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrgFilter, setSelectedOrgFilter] = useState('all');
   const [selectedRoleFilter, setSelectedRoleFilter] = useState('all');
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState('all');
 
   // Add / Edit Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -261,9 +265,12 @@ export default function UsersPage() {
       const matchesRole =
         selectedRoleFilter === 'all' || u.roleName === selectedRoleFilter;
 
-      return matchesSearch && matchesOrg && matchesRole;
+      const matchesStatus =
+        selectedStatusFilter === 'all' || u.status === selectedStatusFilter;
+
+      return matchesSearch && matchesOrg && matchesRole && matchesStatus;
     });
-  }, [users, searchQuery, selectedOrgFilter, selectedRoleFilter]);
+  }, [users, searchQuery, selectedOrgFilter, selectedRoleFilter, selectedStatusFilter]);
 
   const filterGroups: FilterGroup[] = [
     {
@@ -294,6 +301,7 @@ export default function UsersPage() {
   const resetFilters = () => {
     setSelectedOrgFilter('all');
     setSelectedRoleFilter('all');
+    setSelectedStatusFilter('all');
     setSearchQuery('');
   };
 
@@ -453,6 +461,13 @@ export default function UsersPage() {
     },
   ];
 
+  const userMetrics = useMemo(() => {
+    const active = users.filter((u) => u.status === 'active').length;
+    const locked = users.filter((u) => u.status === 'locked').length;
+    const inactive = users.filter((u) => u.status === 'inactive').length;
+    return { total: users.length, active, locked, inactive };
+  }, [users]);
+
   return (
     <div>
       <PageHeader
@@ -466,6 +481,56 @@ export default function UsersPage() {
           </AppButton>
         }
       />
+
+      {/* Clickable Summary KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <KPICard
+          title="Total Staff Accounts"
+          value={userMetrics.total}
+          icon={<Users className="w-5 h-5" />}
+          subtitle="Across HQ & 3 divisions"
+          accentColor="#5A1A2E"
+          actionHint="Show All"
+          isActive={selectedStatusFilter === 'all'}
+          onClick={() => setSelectedStatusFilter('all')}
+        />
+        <KPICard
+          title="Active Accounts"
+          value={userMetrics.active}
+          icon={<UserCheck className="w-5 h-5" />}
+          subtitle="Authorized for portal access"
+          accentColor="#2D6A4F"
+          actionHint="Filter"
+          isActive={selectedStatusFilter === 'active'}
+          onClick={() =>
+            setSelectedStatusFilter((prev) => (prev === 'active' ? 'all' : 'active'))
+          }
+        />
+        <KPICard
+          title="Locked Accounts"
+          value={userMetrics.locked}
+          icon={<Lock className="w-5 h-5" />}
+          subtitle="Exceeded failed login attempts"
+          accentColor="#B3382C"
+          actionHint="Filter"
+          isActive={selectedStatusFilter === 'locked'}
+          onClick={() =>
+            setSelectedStatusFilter((prev) => (prev === 'locked' ? 'all' : 'locked'))
+          }
+        />
+        <KPICard
+          title="Inactive Accounts"
+          value={userMetrics.inactive}
+          icon={<UserX className="w-5 h-5" />}
+          subtitle="Deactivated staff profiles"
+          accentColor="#8C6B5D"
+          actionHint="Filter"
+          isActive={selectedStatusFilter === 'inactive'}
+          onClick={() =>
+            setSelectedStatusFilter((prev) => (prev === 'inactive' ? 'all' : 'inactive'))
+          }
+        />
+      </div>
 
       {/* Filter and Search Bar */}
       <div className="mb-5 bg-white p-4 rounded-xl border border-[#E6DCD0] shadow-2xs">

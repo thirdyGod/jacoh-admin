@@ -14,6 +14,7 @@ import {
   Clock,
   ExternalLink,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -29,6 +30,8 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { AppButton } from '@/components/shared/app-button';
+import { OrgLogo } from '@/components/shared/org-logo';
+import { CommandPalette } from './command-palette';
 import * as inventoryService from '@/lib/services/inventory.service';
 import * as userService from '@/lib/services/user.service';
 import * as activityLogService from '@/lib/services/activity-log.service';
@@ -47,9 +50,14 @@ export function Topbar({ onOpenMobileMenu, onSyncNow, isSyncing = false, syncVer
   const router = useRouter();
 
   const [globalSearch, setGlobalSearch] = useState('');
+  const [isSearchHovered, setIsSearchHovered] = useState(false);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [lowStockItems, setLowStockItems] = useState<InventoryWithProduct[]>([]);
   const [lockedUsers, setLockedUsers] = useState<User[]>([]);
   const [recentLogs, setRecentLogs] = useState<ActivityLog[]>([]);
+
+  const isSearchExpanded = isSearchHovered || isSearchFocused || globalSearch.trim().length > 0;
 
   useEffect(() => {
     async function loadNotifications() {
@@ -80,8 +88,8 @@ export function Topbar({ onOpenMobileMenu, onSyncNow, isSyncing = false, syncVer
 
   return (
     <header className="sticky top-0 z-30 h-16 bg-white border-b border-[#E6DCD0] px-4 sm:px-6 flex items-center justify-between gap-4 shadow-2xs">
-      {/* Left: Mobile hamburger & Global Search */}
-      <div className="flex items-center gap-2.5 flex-1 min-w-0 max-w-sm sm:max-w-md">
+      {/* Left: Mobile hamburger & Auto-Collapsing Hover Search */}
+      <div className="flex items-center gap-2.5 flex-1 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
@@ -91,20 +99,63 @@ export function Topbar({ onOpenMobileMenu, onSyncNow, isSyncing = false, syncVer
           <Menu className="w-5 h-5 text-[#5A1A2E]" />
         </button>
 
-        <form onSubmit={handleGlobalSearch} className="relative w-full min-w-0 group">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B5A5F] group-focus-within:text-[#D4622B] transition-colors" />
+        <form
+          onSubmit={handleGlobalSearch}
+          onMouseEnter={() => setIsSearchHovered(true)}
+          onMouseLeave={() => setIsSearchHovered(false)}
+          className={`relative flex items-center h-9 rounded-xl border transition-all duration-300 ease-out overflow-hidden ${
+            isSearchExpanded
+              ? 'w-60 sm:w-80 bg-white border-[#D4622B]/60 shadow-xs ring-2 ring-[#D4622B]/15'
+              : 'w-9 bg-[#FBF8F3] border-[#E6DCD0] hover:border-[#D4622B]/50 cursor-pointer'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setIsSearchFocused(true)}
+            className="w-9 h-9 flex items-center justify-center shrink-0 text-[#5A1A2E] hover:text-[#D4622B] transition-colors cursor-pointer"
+            aria-label="Expand search bar"
+            title="Hover or click to search (Ctrl+K for quick jump)"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+
           <input
             type="text"
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}
+            onFocus={() => setIsSearchFocused(true)}
+            onBlur={() => setIsSearchFocused(false)}
             placeholder="Search products, SKU, or orders..."
-            className="w-full h-9 pl-9 pr-14 bg-[#FBF8F3] border border-[#E6DCD0] rounded-xl text-xs sm:text-sm text-[#2B1A1F] placeholder:text-[#6B5A5F]/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D4622B]/30 focus:border-[#D4622B] transition-all truncate"
+            className={`bg-transparent text-xs sm:text-sm text-[#2B1A1F] placeholder:text-[#6B5A5F]/60 focus:outline-none transition-all duration-200 ${
+              isSearchExpanded ? 'w-full opacity-100 pr-16' : 'w-0 opacity-0 pointer-events-none'
+            }`}
           />
-          <kbd className="hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-semibold text-[#6B5A5F]/70 bg-white border border-[#E6DCD0] rounded shadow-2xs pointer-events-none">
-            Ctrl K
-          </kbd>
+
+          {isSearchExpanded && globalSearch && (
+            <button
+              type="button"
+              onClick={() => setGlobalSearch('')}
+              className="absolute right-12 top-1/2 -translate-y-1/2 p-1 text-[#6B5A5F] hover:text-[#2B1A1F] cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {isSearchExpanded && (
+            <button
+              type="button"
+              onClick={() => setIsCommandOpen(true)}
+              className="hidden sm:inline-flex absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-bold text-[#6B5A5F] hover:text-[#5A1A2E] bg-[#FBF8F3] hover:bg-[#F5EFE6] border border-[#E6DCD0] rounded shadow-2xs transition-colors cursor-pointer"
+              title="Open Quick Command Palette (Ctrl+K)"
+            >
+              Ctrl K
+            </button>
+          )}
         </form>
       </div>
+
+      <CommandPalette open={isCommandOpen} onOpenChange={setIsCommandOpen} />
 
       {/* Right controls: Sync Live, Org filter, Notifications, User profile */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -124,16 +175,14 @@ export function Topbar({ onOpenMobileMenu, onSyncNow, isSyncing = false, syncVer
 
         {/* Global Organization Filter */}
         <div className="hidden lg:flex items-center gap-2 bg-[#FBF8F3] border border-[#E6DCD0] rounded-xl px-3 py-1.5 transition-colors hover:border-[#D4622B]/40">
-          <div className="w-2 h-2 rounded-full shrink-0" style={{
-            backgroundColor: selectedOrgId === 'org-hair'
-              ? '#D4622B'
-              : selectedOrgId === 'org-shoe'
-              ? '#A8556B'
-              : selectedOrgId === 'org-clothing'
-              ? '#E8A06F'
-              : '#5A1A2E'
-          }} />
-          <Building className="w-3.5 h-3.5 text-[#5A1A2E]" />
+          {selectedOrgId ? (
+            <OrgLogo orgCode={selectedOrgId} size="sm" />
+          ) : (
+            <>
+              <div className="w-2 h-2 rounded-full shrink-0 bg-[#5A1A2E]" />
+              <Building className="w-3.5 h-3.5 text-[#5A1A2E]" />
+            </>
+          )}
           <select
             value={selectedOrgId || 'all'}
             onChange={(e) => setSelectedOrgId(e.target.value === 'all' ? null : e.target.value)}

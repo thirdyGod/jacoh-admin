@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/shared/page-header';
+import { KPICard } from '@/components/shared/kpi-card';
 import { DataTable, type Column } from '@/components/shared/data-table';
 import { OrgBadge } from '@/components/shared/org-badge';
 import { StatusBadge } from '@/components/shared/status-badge';
@@ -20,6 +21,9 @@ import {
   Banknote,
   Smartphone,
   Building,
+  CheckCircle2,
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -238,6 +242,24 @@ export default function TransactionsPage() {
     },
   ];
 
+  const txMetrics = useMemo(() => {
+    const scoped =
+      selectedOrgFilter === 'all'
+        ? transactions
+        : transactions.filter((t) => t.organization_id === selectedOrgFilter);
+    const completed = scoped.filter((t) => t.status === 'completed');
+    const pending = scoped.filter((t) => t.status === 'pending');
+    const refunded = scoped.filter((t) => t.status === 'refunded' || t.status === 'cancelled');
+    const completedVolume = completed.reduce((sum, t) => sum + t.total_amount, 0);
+    return {
+      total: scoped.length,
+      completedCount: completed.length,
+      completedVolume,
+      pendingCount: pending.length,
+      refundedCount: refunded.length,
+    };
+  }, [transactions, selectedOrgFilter]);
+
   return (
     <div>
       <PageHeader
@@ -245,6 +267,56 @@ export default function TransactionsPage() {
         subtitle="Centralized audit and monitoring of enterprise product transactions across all divisions"
         breadcrumbs={[{ label: 'Operations' }, { label: 'Transactions' }]}
       />
+
+      {/* Clickable Summary KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <KPICard
+          title="Total Transactions"
+          value={txMetrics.total.toLocaleString()}
+          icon={<Receipt className="w-5 h-5" />}
+          subtitle="All recorded sales orders"
+          accentColor="#5A1A2E"
+          actionHint="Show All"
+          isActive={selectedStatusFilter === 'all'}
+          onClick={() => setSelectedStatusFilter('all')}
+        />
+        <KPICard
+          title="Completed Volume"
+          value={formatCurrency(txMetrics.completedVolume)}
+          icon={<CheckCircle2 className="w-5 h-5" />}
+          subtitle={`${txMetrics.completedCount.toLocaleString()} settled orders`}
+          accentColor="#2D6A4F"
+          actionHint="Filter"
+          isActive={selectedStatusFilter === 'completed'}
+          onClick={() =>
+            setSelectedStatusFilter((prev) => (prev === 'completed' ? 'all' : 'completed'))
+          }
+        />
+        <KPICard
+          title="Pending Orders"
+          value={txMetrics.pendingCount.toLocaleString()}
+          icon={<Clock className="w-5 h-5" />}
+          subtitle="Awaiting settlement"
+          accentColor="#C98A1B"
+          actionHint="Filter"
+          isActive={selectedStatusFilter === 'pending'}
+          onClick={() =>
+            setSelectedStatusFilter((prev) => (prev === 'pending' ? 'all' : 'pending'))
+          }
+        />
+        <KPICard
+          title="Refunded / Cancelled"
+          value={txMetrics.refundedCount.toLocaleString()}
+          icon={<RotateCcw className="w-5 h-5" />}
+          subtitle="Reversed or voided orders"
+          accentColor="#B3382C"
+          actionHint="Filter"
+          isActive={selectedStatusFilter === 'refunded'}
+          onClick={() =>
+            setSelectedStatusFilter((prev) => (prev === 'refunded' ? 'all' : 'refunded'))
+          }
+        />
+      </div>
 
       {/* Filter and Search Bar */}
       <div className="mb-5 bg-white p-4 rounded-xl border border-[#E6DCD0] shadow-2xs">

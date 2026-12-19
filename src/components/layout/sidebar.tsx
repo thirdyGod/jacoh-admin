@@ -5,6 +5,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { OrgLogo } from '@/components/shared/org-logo';
+import * as inventoryService from '@/lib/services/inventory.service';
+import * as userService from '@/lib/services/user.service';
 import {
   LayoutDashboard,
   Building2,
@@ -30,10 +33,35 @@ interface SidebarProps {
   onClose: () => void;
   /** Called whenever the collapsed state changes so the shell can adjust padding */
   onCollapsedChange?: (collapsed: boolean) => void;
+  syncVersion?: number;
 }
 
-export function Sidebar({ isOpen, onClose, onCollapsedChange }: SidebarProps) {
+export function Sidebar({ isOpen, onClose, onCollapsedChange, syncVersion = 0 }: SidebarProps) {
   const pathname = usePathname();
+
+  // Live alert badge counts (read-only)
+  const [lowStockCount, setLowStockCount] = useState(0);
+  const [lockedUsersCount, setLockedUsersCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [lowStock, users] = await Promise.all([
+          inventoryService.getLowStockItems(),
+          userService.getUsers(),
+        ]);
+        if (!active) return;
+        setLowStockCount(lowStock.length);
+        setLockedUsersCount(users.filter((u) => u.status === 'locked').length);
+      } catch {
+        // Ignore silent badge load failures
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [syncVersion]);
 
   // Pinned-collapsed state (persisted)
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
@@ -221,6 +249,16 @@ export function Sidebar({ isOpen, onClose, onCollapsedChange }: SidebarProps) {
                   pathname === item.href ||
                   (item.href !== '/dashboard' && pathname.startsWith(item.href));
                 const Icon = item.icon;
+                const badgeCount =
+                  item.href === '/inventory'
+                    ? lowStockCount
+                    : item.href === '/users'
+                    ? lockedUsersCount
+                    : 0;
+                const badgeTone =
+                  item.href === '/users'
+                    ? 'bg-[#B3382C] text-white'
+                    : 'bg-[#D4622B] text-white';
 
                 return (
                   <div key={item.href} className="relative group/item">
@@ -243,12 +281,30 @@ export function Sidebar({ isOpen, onClose, onCollapsedChange }: SidebarProps) {
                       />
                       <span
                         className={cn(
-                          'transition-all duration-200 whitespace-nowrap overflow-hidden',
-                          isExpanded ? 'opacity-100 max-w-[160px]' : 'opacity-0 max-w-0',
+                          'flex-1 transition-all duration-200 whitespace-nowrap overflow-hidden',
+                          isExpanded ? 'opacity-100 max-w-[140px]' : 'opacity-0 max-w-0',
                         )}
                       >
                         {item.label}
                       </span>
+                      {badgeCount > 0 && isExpanded && (
+                        <span
+                          className={cn(
+                            'px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none shrink-0',
+                            badgeTone
+                          )}
+                        >
+                          {badgeCount > 999 ? '999+' : badgeCount}
+                        </span>
+                      )}
+                      {badgeCount > 0 && !isExpanded && (
+                        <span
+                          className={cn(
+                            'absolute top-1.5 right-2 w-2 h-2 rounded-full',
+                            item.href === '/users' ? 'bg-[#B3382C]' : 'bg-[#D4622B]'
+                          )}
+                        />
+                      )}
                     </Link>
 
                     {/* Floating tooltip — only shown when fully collapsed and not hover-expanding */}
@@ -261,6 +317,7 @@ export function Sidebar({ isOpen, onClose, onCollapsedChange }: SidebarProps) {
                         )}
                       >
                         {item.label}
+                        {badgeCount > 0 ? ` (${badgeCount})` : ''}
                         {/* Tooltip arrow */}
                         <span className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#2B1A1F]" />
                       </div>
@@ -268,6 +325,36 @@ export function Sidebar({ isOpen, onClose, onCollapsedChange }: SidebarProps) {
                   </div>
                 );
               })}
+
+              {/* Quick-jump Division links under Organizations */}
+              {group.group === 'Organizations' && isExpanded && (
+                <div className="mt-1 pl-3 space-y-0.5 border-l border-white/10 ml-5">
+                  {[
+                    { id: 'org-hair', code: 'HAIR', name: 'Strand & Co.' },
+                    { id: 'org-shoe', code: 'SHOE', name: 'JACOH Step' },
+                    { id: 'org-clothing', code: 'CLOTHING', name: 'JACOH Apparel' },
+                  ].map((div) => {
+                    const divHref = `/organizations/${div.id}`;
+                    const divActive = pathname === divHref;
+                    return (
+                      <Link
+                        key={div.id}
+                        href={divHref}
+                        onClick={() => onClose()}
+                        className={cn(
+                          'flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors',
+                          divActive
+                            ? 'bg-white/15 text-white font-semibold'
+                            : 'text-[#F5EFE6]/70 hover:text-white hover:bg-[#4E1727]/80'
+                        )}
+                      >
+                        <OrgLogo orgCode={div.code} orgName={div.name} size="xs" />
+                        <span className="truncate">{div.name}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -2,8 +2,10 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { ReportNavTabs } from '@/components/shared/report-nav-tabs';
 import { AppButton } from '@/components/shared/app-button';
 import { OrgBadge } from '@/components/shared/org-badge';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { KPICard } from '@/components/shared/kpi-card';
 import { DataTable, type Column } from '@/components/shared/data-table';
 import * as reportService from '@/lib/services/report.service';
@@ -195,6 +197,8 @@ export default function ConsolidatedReportPage() {
         }
       />
 
+      <ReportNavTabs />
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
         <KPICard
@@ -208,7 +212,7 @@ export default function ConsolidatedReportPage() {
             key={org.org_code}
             title={`${org.org_name}`}
             value={formatCurrency(org.revenue)}
-            icon={<Layers className="w-5 h-5" />}
+            icon={<OrgLogo orgCode={org.org_code} orgName={org.org_name} size="md" />}
             subtitle={`${
               reportData.total_revenue > 0
                 ? ((org.revenue / reportData.total_revenue) * 100).toFixed(1)
@@ -264,13 +268,13 @@ export default function ConsolidatedReportPage() {
 
           <div className="flex items-center justify-center gap-4 text-xs text-[#6B5A5F] pt-3 border-t border-[#E6DCD0]/60">
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#5A1A2E]" /> Strand & Co.
+              <OrgLogo orgCode="HAIR" orgName="Strand & Co." size="xs" /> Strand & Co.
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#D4622B]" /> JACOH Step
+              <OrgLogo orgCode="SHOE" orgName="JACOH Step" size="xs" /> JACOH Step
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#A8556B]" /> JACOH Apparel
+              <OrgLogo orgCode="CLOTHING" orgName="JACOH Apparel" size="xs" /> JACOH Apparel
             </span>
           </div>
         </div>

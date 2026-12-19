@@ -3,8 +3,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/shared/page-header';
+import { ReportNavTabs } from '@/components/shared/report-nav-tabs';
 import { AppButton } from '@/components/shared/app-button';
 import { OrgBadge } from '@/components/shared/org-badge';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { KPICard } from '@/components/shared/kpi-card';
 import { DataTable, type Column } from '@/components/shared/data-table';
 import * as reportService from '@/lib/services/report.service';
@@ -191,6 +193,8 @@ export default function OrganizationReportPage() {
         }
       />
 
+      <ReportNavTabs />
+
       {/* Org Header Identification Banner */}
       {currentOrg && (
         <div
@@ -201,9 +205,11 @@ export default function OrganizationReportPage() {
           }}
         >
           <div className="flex items-center gap-3">
-            <div
-              className="w-3.5 h-3.5 rounded-full shrink-0"
-              style={{ backgroundColor: orgColor }}
+            <OrgLogo
+              orgCode={currentOrg.org_code}
+              orgName={currentOrg.org_name}
+              size="lg"
+              className="shadow-xs"
             />
             <div>
               <h2 className="font-bold text-sm text-[#2B1A1F]">{currentOrg.org_name}</h2>

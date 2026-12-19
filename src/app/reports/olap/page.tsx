@@ -2,7 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { ReportNavTabs } from '@/components/shared/report-nav-tabs';
 import { AppButton } from '@/components/shared/app-button';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { KPICard } from '@/components/shared/kpi-card';
 import * as orgService from '@/lib/services/organization.service';
 import * as productService from '@/lib/services/product.service';
@@ -300,6 +302,8 @@ export default function OlapExplorerPage() {
           </div>
         }
       />
+
+      <ReportNavTabs className="mb-0" />
 
       {/* KPI summary of the current cube slice */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -605,7 +609,16 @@ export default function OlapExplorerPage() {
                   </th>
                   {pivot.cols.map((c) => (
                     <th key={c.key} className="text-right font-bold px-4 py-3 whitespace-nowrap">
-                      {effectiveColDim ? c.label : MEASURE_LABELS[measure]}
+                      {effectiveColDim === 'organization' ? (
+                        <span className="inline-flex items-center justify-end gap-1.5">
+                          <OrgLogo orgName={c.label} size="xs" />
+                          {c.label}
+                        </span>
+                      ) : effectiveColDim ? (
+                        c.label
+                      ) : (
+                        MEASURE_LABELS[measure]
+                      )}
                     </th>
                   ))}
                   {effectiveColDim && (
@@ -625,14 +638,18 @@ export default function OlapExplorerPage() {
                           <button
                             type="button"
                             onClick={() => drillInto(r.key, r.label)}
-                            className="inline-flex items-center gap-1 text-[#5A1A2E] hover:text-[#D4622B] hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1.5 text-[#5A1A2E] hover:text-[#D4622B] hover:underline cursor-pointer"
                             title="Drill down"
                           >
+                            {rowDim === 'organization' && <OrgLogo orgName={r.label} size="xs" />}
                             {r.label}
                             <ChevronRight className="w-3 h-3" />
                           </button>
                         ) : (
-                          r.label
+                          <span className="inline-flex items-center gap-1.5">
+                            {rowDim === 'organization' && <OrgLogo orgName={r.label} size="xs" />}
+                            {r.label}
+                          </span>
                         )}
                       </td>
                       {pivot.cols.map((c) => {

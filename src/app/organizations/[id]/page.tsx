@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/shared/page-header';
 import { AppButton } from '@/components/shared/app-button';
 import { OrgBadge } from '@/components/shared/org-badge';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { KPICard } from '@/components/shared/kpi-card';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -174,10 +175,15 @@ export default function OrganizationDetailPage() {
         <div className="bg-white rounded-2xl border border-[#E6DCD0] p-6 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-4 border-b border-[#E6DCD0]/60">
-              <h3 className="font-bold text-base text-[#5A1A2E] flex items-center gap-2">
-                <Building2 className="w-4.5 h-4.5 text-[#D4622B]" />
-                Division Details
-              </h3>
+              <div className="flex items-center gap-3">
+                <OrgLogo orgCode={org.org_code} orgName={org.org_name} size="lg" className="shadow-xs" />
+                <div>
+                  <h3 className="font-bold text-base text-[#5A1A2E] leading-tight">
+                    {org.org_name}
+                  </h3>
+                  <p className="text-[11px] font-medium text-[#6B5A5F]">Division Details</p>
+                </div>
+              </div>
               <StatusBadge status={org.status} />
             </div>
 

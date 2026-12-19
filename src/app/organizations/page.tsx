@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/shared/page-header';
 import { AppButton } from '@/components/shared/app-button';
 import { OrgBadge } from '@/components/shared/org-badge';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import * as orgService from '@/lib/services/organization.service';
@@ -267,15 +268,12 @@ export default function OrganizationsPage() {
                   {/* Top Bar with Badge, Icon & Status */}
                   <div className="p-6 border-b border-[#E6DCD0]/60 bg-[#FAF6F0]/60 flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3.5">
-                      <div
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-2xs border border-white"
-                        style={{
-                          backgroundColor: `${brandColor}18`,
-                          border: `1px solid ${brandColor}30`,
-                        }}
-                      >
-                        {getOrgDivisionIcon(org.org_code)}
-                      </div>
+                      <OrgLogo
+                        orgCode={org.org_code}
+                        orgName={org.org_name}
+                        size="xl"
+                        className="shadow-xs"
+                      />
                       <div>
                         <OrgBadge orgCode={org.org_code} orgName={org.org_name} size="md" />
                         <p className="text-xs text-[#6B5A5F] mt-2 line-clamp-2 leading-relaxed">

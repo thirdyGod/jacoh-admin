@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/lib/auth/context';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { KeyRound, AlertCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 
 const loginSchema = z.object({
@@ -46,9 +47,9 @@ export default function LoginPage() {
   };
 
   const orgs = [
-    { name: 'Strand & Co. by JACOH', dot: '#D4622B' },
-    { name: 'JACOH Step', dot: '#A8556B' },
-    { name: 'JACOH Apparel', dot: '#E8A06F' },
+    { code: 'HAIR', name: 'Strand & Co. by JACOH', dot: '#D4622B' },
+    { code: 'SHOE', name: 'JACOH Step', dot: '#A8556B' },
+    { code: 'CLOTHING', name: 'JACOH Apparel', dot: '#E8A06F' },
   ];
 
   return (
@@ -159,21 +160,20 @@ export default function LoginPage() {
             <div className="flex-1 h-px bg-white/10" />
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {orgs.map((org, i) => (
               <div
                 key={org.name}
-                className="flex items-center gap-3.5 group"
+                className="flex items-center gap-3 group"
                 style={{ animationDelay: `${0.4 + i * 0.08}s` }}
               >
-                <div
-                  className="w-1.5 h-1.5 rounded-full shrink-0 group-hover:scale-125 transition-transform"
-                  style={{
-                    backgroundColor: org.dot,
-                    boxShadow: `0 0 6px ${org.dot}99`,
-                  }}
+                <OrgLogo
+                  orgCode={org.code}
+                  orgName={org.name}
+                  size="md"
+                  className="shadow-sm ring-1 ring-white/20 group-hover:scale-105 transition-transform"
                 />
-                <span className="text-white/70 text-sm font-medium group-hover:text-white/90 transition-colors">
+                <span className="text-white/80 text-sm font-medium group-hover:text-white transition-colors">
                   {org.name}
                 </span>
               </div>

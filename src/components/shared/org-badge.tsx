@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn, ORG_COLORS } from '@/lib/utils';
+import { OrgLogo, getOrgLogoPath } from '@/components/shared/org-logo';
 import type { OrgCode } from '@/types';
 
 interface OrgBadgeProps {
@@ -20,6 +21,7 @@ export function OrgBadge({ orgCode, orgName, className, size = 'sm' }: OrgBadgeP
   };
 
   const displayName = orgName || defaultNames[code] || code;
+  const hasLogo = Boolean(getOrgLogoPath(code, displayName));
 
   return (
     <span
@@ -29,10 +31,18 @@ export function OrgBadge({ orgCode, orgName, className, size = 'sm' }: OrgBadgeP
         className
       )}
     >
-      <span
-        className="w-2 h-2 rounded-full shrink-0"
-        style={{ backgroundColor: color }}
-      />
+      {hasLogo ? (
+        <OrgLogo
+          orgCode={code}
+          orgName={displayName}
+          size={size === 'sm' ? 'xs' : 'sm'}
+        />
+      ) : (
+        <span
+          className="w-2 h-2 rounded-full shrink-0"
+          style={{ backgroundColor: color }}
+        />
+      )}
       <span className="text-[#2B1A1F]">{displayName}</span>
     </span>
   );

@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/shared/page-header';
 import { AppButton } from '@/components/shared/app-button';
 import { KPICard } from '@/components/shared/kpi-card';
 import { OrgBadge } from '@/components/shared/org-badge';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { StatusBadge } from '@/components/shared/status-badge';
 import * as dashboardService from '@/lib/services/dashboard.service';
 import * as reportService from '@/lib/services/report.service';
@@ -52,6 +53,7 @@ import {
   ShoppingBag,
   ShieldCheck,
   Loader2,
+  X,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -78,6 +80,10 @@ export default function DashboardPage() {
   const [revenuePeriod, setRevenuePeriod] = useState<'monthly' | 'annual'>('monthly');
   const [selectedYear, setSelectedYear] = useState<string>('');
   const [selectedPerformerTab, setSelectedPerformerTab] = useState<string>('ALL');
+  const [expandedKpi, setExpandedKpi] = useState<
+    'revenue' | 'transactions' | 'organizations' | 'low-stock' | null
+  >(null);
+  const [lowStockOrgFilter, setLowStockOrgFilter] = useState<string>('ALL');
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -218,38 +224,491 @@ export default function DashboardPage() {
         }
       />
 
-      {/* KPI Cards Grid with Brand Accents */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4.5">
-        <KPICard
-          title="Total Gross Revenue"
-          value={formatCurrency(kpis.total_revenue)}
-          icon={<DollarSign className="w-5 h-5" />}
-          trendPct={kpis.revenue_change_pct}
-          trendLabel="vs last month"
-          accentColor="#5A1A2E"
-        />
-        <KPICard
-          title="Settled Transactions"
-          value={kpis.total_transactions}
-          icon={<Receipt className="w-5 h-5" />}
-          trendPct={kpis.transaction_change_pct}
-          trendLabel="vs last month"
-          accentColor="#D4622B"
-        />
-        <KPICard
-          title="Active Organizations"
-          value={`${kpis.active_organizations} / 3`}
-          icon={<Building2 className="w-5 h-5" />}
-          subtitle="Operating brand divisions"
-          accentColor="#2D6A4F"
-        />
-        <KPICard
-          title="Low Stock Items"
-          value={kpis.low_stock_items}
-          icon={<AlertTriangle className="w-5 h-5" />}
-          subtitle="Triggering reorder thresholds"
-          accentColor="#C98A1B"
-        />
+      {/* KPI Cards Grid with Brand Accents (Clickable / Expandable) */}
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4.5">
+          <KPICard
+            title="Total Gross Revenue"
+            value={formatCurrency(kpis.total_revenue)}
+            icon={<DollarSign className="w-5 h-5" />}
+            trendPct={kpis.revenue_change_pct}
+            trendLabel="vs last month"
+            accentColor="#5A1A2E"
+            actionHint="Breakdown"
+            isActive={expandedKpi === 'revenue'}
+            onClick={() => setExpandedKpi((prev) => (prev === 'revenue' ? null : 'revenue'))}
+          />
+          <KPICard
+            title="Settled Transactions"
+            value={kpis.total_transactions.toLocaleString('en-US')}
+            icon={<Receipt className="w-5 h-5" />}
+            trendPct={kpis.transaction_change_pct}
+            trendLabel="vs last month"
+            accentColor="#D4622B"
+            actionHint="Channels"
+            isActive={expandedKpi === 'transactions'}
+            onClick={() => setExpandedKpi((prev) => (prev === 'transactions' ? null : 'transactions'))}
+          />
+          <KPICard
+            title="Active Organizations"
+            value={`${kpis.active_organizations} / ${orgs.length || 3}`}
+            icon={<Building2 className="w-5 h-5" />}
+            subtitle="Operating brand divisions"
+            accentColor="#2D6A4F"
+            actionHint="Divisions"
+            isActive={expandedKpi === 'organizations'}
+            onClick={() => setExpandedKpi((prev) => (prev === 'organizations' ? null : 'organizations'))}
+          />
+          <KPICard
+            title="Low Stock Items"
+            value={kpis.low_stock_items}
+            icon={<AlertTriangle className="w-5 h-5" />}
+            subtitle="Triggering reorder thresholds"
+            accentColor="#C98A1B"
+            actionHint="Inspect"
+            isActive={expandedKpi === 'low-stock'}
+            onClick={() => setExpandedKpi((prev) => (prev === 'low-stock' ? null : 'low-stock'))}
+          />
+        </div>
+
+        {/* Expandable KPI Drill-Down Drawer */}
+        {expandedKpi && (
+          <div className="bg-white rounded-2xl border border-[#E6DCD0] shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+            <div
+              className="h-1 w-full"
+              style={{
+                backgroundColor:
+                  expandedKpi === 'revenue'
+                    ? '#5A1A2E'
+                    : expandedKpi === 'transactions'
+                    ? '#D4622B'
+                    : expandedKpi === 'organizations'
+                    ? '#2D6A4F'
+                    : '#C98A1B',
+              }}
+            />
+
+            {/* 1. REVENUE BREAKDOWN */}
+            {expandedKpi === 'revenue' && (
+              <div className="p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6DCD0]/70">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#5A1A2E] flex items-center gap-2">
+                      <DollarSign className="w-4 h-4 text-[#5A1A2E]" />
+                      Revenue & Profitability Breakdown
+                    </h3>
+                    <p className="text-xs text-[#6B5A5F] mt-0.5">
+                      Consolidated revenue contribution, gross profit, and margin across divisions
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href="/reports/consolidated"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#D4622B] hover:underline px-2.5 py-1.5 rounded-lg bg-[#D4622B]/8"
+                    >
+                      Consolidated Report <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedKpi(null)}
+                      className="p-1.5 rounded-lg text-[#6B5A5F] hover:text-[#2B1A1F] hover:bg-[#FBF8F3] cursor-pointer"
+                      aria-label="Close breakdown"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {insights && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0]/70">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B5A5F]">Net Revenue</p>
+                      <p className="text-base font-extrabold text-[#5A1A2E] mt-1">
+                        {formatCurrency(insights.overall_scorecard.net_revenue)}
+                      </p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0]/70">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B5A5F]">Gross Profit</p>
+                      <p className="text-base font-extrabold text-[#2D6A4F] mt-1">
+                        {formatCurrency(insights.overall_scorecard.gross_profit)}
+                      </p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0]/70">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B5A5F]">Gross Margin</p>
+                      <p className="text-base font-extrabold text-[#D4622B] mt-1">
+                        {insights.overall_scorecard.gross_margin_pct}%
+                      </p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0]/70">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B5A5F]">Avg Order Value</p>
+                      <p className="text-base font-extrabold text-[#2B1A1F] mt-1">
+                        {formatCurrency(insights.overall_scorecard.aov)}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {(insights?.company_scorecards ?? []).map((sc) => {
+                    const color = ORG_COLORS[sc.org_code] || '#5A1A2E';
+                    return (
+                      <Link
+                        key={sc.organization_id ?? sc.org_code}
+                        href={
+                          sc.organization_id
+                            ? `/reports/organization?org=${sc.organization_id}`
+                            : '/reports/organization'
+                        }
+                        className="p-4 rounded-xl border border-[#E6DCD0] hover:border-[#D4622B]/50 hover:bg-[#FBF8F3]/60 transition-all group"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <OrgLogo orgCode={sc.org_code} orgName={sc.org_name} size="sm" />
+                            <span className="text-xs font-bold text-[#2B1A1F] truncate group-hover:text-[#5A1A2E]">
+                              {sc.org_name}
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-bold text-[#5A1A2E] bg-[#F5EFE6] px-2 py-0.5 rounded-full shrink-0">
+                            {sc.market_share_pct}%
+                          </span>
+                        </div>
+                        <div className="mt-2.5 flex items-baseline justify-between">
+                          <span className="text-sm font-extrabold text-[#5A1A2E]">
+                            {formatCurrency(sc.net_revenue)}
+                          </span>
+                          <span className="text-[11px] text-[#6B5A5F] font-semibold">
+                            {sc.gross_margin_pct}% margin
+                          </span>
+                        </div>
+                        <div className="mt-2 w-full bg-[#F5EFE6] rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className="h-full rounded-full"
+                            style={{ width: `${sc.market_share_pct}%`, backgroundColor: color }}
+                          />
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 2. TRANSACTIONS & PAYMENT CHANNELS */}
+            {expandedKpi === 'transactions' && (
+              <div className="p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6DCD0]/70">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#5A1A2E] flex items-center gap-2">
+                      <Receipt className="w-4 h-4 text-[#D4622B]" />
+                      Settled Transactions & Payment Channels
+                    </h3>
+                    <p className="text-xs text-[#6B5A5F] mt-0.5">
+                      Order fulfillment health, refund ratios, and payment method distribution
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href="/transactions"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#D4622B] hover:underline px-2.5 py-1.5 rounded-lg bg-[#D4622B]/8"
+                    >
+                      All Transactions <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedKpi(null)}
+                      className="p-1.5 rounded-lg text-[#6B5A5F] hover:text-[#2B1A1F] hover:bg-[#FBF8F3] cursor-pointer"
+                      aria-label="Close breakdown"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {insights && (
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    {/* Payment Method Mix */}
+                    <div className="lg:col-span-7 space-y-2.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B5A5F]">
+                        Payment Channel Mix
+                      </p>
+                      <div className="space-y-2.5">
+                        {insights.payment_mix.length > 0 ? (
+                          insights.payment_mix.map((pm) => (
+                            <div
+                              key={pm.method}
+                              className="p-3 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0]/70 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-bold text-[#2B1A1F]">{pm.method}</span>
+                                <span className="text-[#6B5A5F]">
+                                  <strong className="text-[#5A1A2E]">{pm.count.toLocaleString()}</strong> orders •{' '}
+                                  <strong className="text-[#2B1A1F]">{formatCurrency(pm.amount)}</strong> ({pm.pct}%)
+                                </span>
+                              </div>
+                              <div className="w-full bg-white rounded-full h-1.5 overflow-hidden border border-[#E6DCD0]/50">
+                                <div
+                                  className="h-full rounded-full bg-[#D4622B]"
+                                  style={{ width: `${Math.min(100, pm.pct)}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="text-xs text-[#6B5A5F] py-4">No payment channel records found.</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Fulfillment per Division */}
+                    <div className="lg:col-span-5 space-y-2.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B5A5F]">
+                        Fulfillment & Refund Rate by Division
+                      </p>
+                      <div className="space-y-2.5">
+                        {insights.company_scorecards.map((sc) => (
+                          <div
+                            key={sc.organization_id ?? sc.org_code}
+                            className="p-3 rounded-xl border border-[#E6DCD0] flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <OrgLogo orgCode={sc.org_code} orgName={sc.org_name} size="sm" />
+                              <div className="min-w-0">
+                                <p className="font-bold text-[#2B1A1F] truncate">{sc.org_name}</p>
+                                <p className="text-[11px] text-[#6B5A5F]">
+                                  {sc.total_orders.toLocaleString()} orders
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-bold text-[#2D6A4F]">{sc.completion_rate_pct}% completed</p>
+                              <p className="text-[11px] text-[#B3382C]">{sc.refund_rate_pct}% refunded</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3. ACTIVE ORGANIZATIONS */}
+            {expandedKpi === 'organizations' && (
+              <div className="p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6DCD0]/70">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#5A1A2E] flex items-center gap-2">
+                      <Building2 className="w-4 h-4 text-[#2D6A4F]" />
+                      Operating Brand Divisions ({orgs.length})
+                    </h3>
+                    <p className="text-xs text-[#6B5A5F] mt-0.5">
+                      Click any division to inspect its profile, staff, catalog, and health scorecard
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href="/organizations"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#2D6A4F] hover:underline px-2.5 py-1.5 rounded-lg bg-[#2D6A4F]/10"
+                    >
+                      Manage Organizations <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedKpi(null)}
+                      className="p-1.5 rounded-lg text-[#6B5A5F] hover:text-[#2B1A1F] hover:bg-[#FBF8F3] cursor-pointer"
+                      aria-label="Close breakdown"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {orgs.map((org) => {
+                    const sc = insights?.company_scorecards.find(
+                      (c) => c.organization_id === org.organization_id || c.org_code === org.org_code
+                    );
+                    return (
+                      <div
+                        key={org.organization_id}
+                        className="p-4 rounded-xl border border-[#E6DCD0] bg-[#FBF8F3]/50 hover:bg-white hover:border-[#2D6A4F]/50 transition-all flex flex-col justify-between gap-3"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <OrgLogo orgCode={org.org_code} orgName={org.org_name} size="lg" className="shadow-2xs" />
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-[#2B1A1F] truncate">{org.org_name}</p>
+                                <p className="text-[11px] text-[#6B5A5F] truncate">{org.contact_email}</p>
+                              </div>
+                            </div>
+                            <StatusBadge status={org.status} />
+                          </div>
+
+                          {sc && (
+                            <div className="mt-3 pt-3 border-t border-[#E6DCD0]/60 grid grid-cols-3 gap-2 text-center">
+                              <div className="bg-white rounded-lg p-2 border border-[#E6DCD0]/60">
+                                <p className="text-[10px] font-bold text-[#6B5A5F] uppercase">Score</p>
+                                <p className="text-xs font-extrabold text-[#5A1A2E] mt-0.5">{sc.health_score}/100</p>
+                              </div>
+                              <div className="bg-white rounded-lg p-2 border border-[#E6DCD0]/60">
+                                <p className="text-[10px] font-bold text-[#6B5A5F] uppercase">Stock</p>
+                                <p className="text-xs font-extrabold text-[#2D6A4F] mt-0.5">{sc.stock_health_pct}%</p>
+                              </div>
+                              <div className="bg-white rounded-lg p-2 border border-[#E6DCD0]/60">
+                                <p className="text-[10px] font-bold text-[#6B5A5F] uppercase">Share</p>
+                                <p className="text-xs font-extrabold text-[#D4622B] mt-0.5">{sc.market_share_pct}%</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                          <Link
+                            href={`/organizations/${org.organization_id}`}
+                            className="font-bold text-[#5A1A2E] hover:text-[#D4622B] inline-flex items-center gap-1"
+                          >
+                            Division Profile <ChevronRight className="w-3.5 h-3.5" />
+                          </Link>
+                          <Link
+                            href={`/reports/organization?org=${org.organization_id}`}
+                            className="font-semibold text-[#6B5A5F] hover:text-[#5A1A2E]"
+                          >
+                            Org Report →
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 4. LOW STOCK ITEMS */}
+            {expandedKpi === 'low-stock' && (() => {
+              const depletedCount = allLowStockItems.filter((i) => i.quantity === 0).length;
+              const lowOnlyCount = allLowStockItems.length - depletedCount;
+              const filteredLowStock =
+                lowStockOrgFilter === 'ALL'
+                  ? allLowStockItems
+                  : allLowStockItems.filter((i) => i.org_name === lowStockOrgFilter);
+
+              return (
+                <div className="p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6DCD0]/70">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#5A1A2E] flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 text-[#C98A1B]" />
+                        Low-Stock & Depleted Inventory Inspector
+                      </h3>
+                      <p className="text-xs text-[#6B5A5F] mt-0.5">
+                        <strong className="text-[#B3382C]">{depletedCount} depleted (0 qty)</strong> •{' '}
+                        <strong className="text-[#C98A1B]">{lowOnlyCount} at or below reorder threshold</strong>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href="/inventory"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#C98A1B] hover:underline px-2.5 py-1.5 rounded-lg bg-[#C98A1B]/10"
+                      >
+                        Manage Inventory <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedKpi(null)}
+                        className="p-1.5 rounded-lg text-[#6B5A5F] hover:text-[#2B1A1F] hover:bg-[#FBF8F3] cursor-pointer"
+                        aria-label="Close breakdown"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Division filter pills */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setLowStockOrgFilter('ALL')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        lowStockOrgFilter === 'ALL'
+                          ? 'bg-[#5A1A2E] text-white'
+                          : 'bg-[#FBF8F3] text-[#6B5A5F] border border-[#E6DCD0] hover:text-[#5A1A2E]'
+                      }`}
+                    >
+                      All Divisions ({allLowStockItems.length})
+                    </button>
+                    {orgs.map((org) => {
+                      const count = allLowStockItems.filter((i) => i.org_name === org.org_name).length;
+                      return (
+                        <button
+                          key={org.organization_id}
+                          type="button"
+                          onClick={() => setLowStockOrgFilter(org.org_name)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                            lowStockOrgFilter === org.org_name
+                              ? 'bg-[#5A1A2E] text-white'
+                              : 'bg-[#FBF8F3] text-[#6B5A5F] border border-[#E6DCD0] hover:text-[#5A1A2E]'
+                          }`}
+                        >
+                          <OrgLogo orgCode={org.org_code} orgName={org.org_name} size="xs" />
+                          {org.org_name} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Low stock items grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                    {filteredLowStock.slice(0, 18).map((item) => {
+                      const isDepleted = item.quantity === 0;
+                      return (
+                        <div
+                          key={item.inventory_id}
+                          className="p-3 rounded-xl border border-[#E6DCD0] bg-[#FBF8F3]/60 flex items-center justify-between gap-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#2B1A1F] truncate">{item.product_name}</p>
+                            <p className="text-[11px] text-[#6B5A5F] flex items-center gap-1 mt-0.5 truncate">
+                              <OrgLogo orgName={item.org_name} size="xs" />
+                              <span className="truncate">
+                                {item.org_name} • {item.variant_label || 'Standard'}
+                              </span>
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span
+                              className={`inline-block font-mono font-extrabold text-[11px] px-2 py-0.5 rounded-full ${
+                                isDepleted
+                                  ? 'text-[#B3382C] bg-[#B3382C]/10 border border-[#B3382C]/25'
+                                  : 'text-[#C98A1B] bg-[#C98A1B]/10 border border-[#C98A1B]/25'
+                              }`}
+                            >
+                              {isDepleted ? '0 left' : `${item.quantity}/${item.reorder_level}`}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {filteredLowStock.length === 0 && (
+                      <p className="col-span-full text-xs text-[#6B5A5F] py-6 text-center">
+                        All items in this division are above reorder thresholds.
+                      </p>
+                    )}
+                  </div>
+
+                  {filteredLowStock.length > 18 && (
+                    <div className="pt-2 border-t border-[#E6DCD0]/60 flex items-center justify-between text-xs text-[#6B5A5F]">
+                      <span>Showing 18 of {filteredLowStock.length} low-stock SKUs</span>
+                      <Link href="/inventory" className="font-bold text-[#D4622B] hover:underline">
+                        View all {filteredLowStock.length} in Inventory →
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        )}
       </div>
 
       {/* Division Quick Summary Cards */}
@@ -264,14 +723,8 @@ export default function DashboardPage() {
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="w-3 h-3 rounded-full"
-                      style={{
-                        backgroundColor: item.color,
-                        boxShadow: `0 0 8px ${item.color}88`,
-                      }}
-                    />
+                  <div className="flex items-center gap-2.5">
+                    <OrgLogo orgCode={item.org_code} orgName={item.org_name} size="md" className="shadow-2xs" />
                     <h4 className="text-sm font-bold text-[#2B1A1F] group-hover:text-[#5A1A2E] transition-colors">
                       {item.org_name}
                     </h4>
@@ -503,10 +956,7 @@ export default function DashboardPage() {
             {consolidatedReport?.org_revenues.map((item) => (
               <div key={item.org_code} className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-[#2B1A1F] font-semibold">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: item.color }}
-                  />
+                  <OrgLogo orgCode={item.org_code} orgName={item.org_name} size="xs" />
                   {item.org_name}
                 </span>
                 <span className="font-extrabold text-[#5A1A2E]">{formatCurrency(item.revenue)}</span>
@@ -689,12 +1139,13 @@ export default function DashboardPage() {
                   key={org.organization_id}
                   type="button"
                   onClick={() => setSelectedPerformerTab(org.organization_id)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                     selectedPerformerTab === org.organization_id
                       ? 'bg-[#5A1A2E] text-white shadow-2xs'
                       : 'text-[#6B5A5F] hover:text-[#5A1A2E]'
                   }`}
                 >
+                  <OrgLogo orgCode={org.org_code} orgName={org.org_name} size="xs" />
                   {org.org_name}
                 </button>
               ))}
@@ -921,8 +1372,12 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-bold text-[#2B1A1F] truncate">{item.product_name}</p>
-                        <p className="text-[11px] text-[#6B5A5F]">
-                          {item.variant_label || 'Standard'} • <span className="font-semibold text-[#5A1A2E]">{item.org_name}</span>
+                        <p className="text-[11px] text-[#6B5A5F] flex items-center gap-1.5 flex-wrap">
+                          <span>{item.variant_label || 'Standard'} •</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#5A1A2E]">
+                            <OrgLogo orgName={item.org_name} size="xs" />
+                            {item.org_name}
+                          </span>
                         </p>
                       </div>
                       <div className="text-right shrink-0">

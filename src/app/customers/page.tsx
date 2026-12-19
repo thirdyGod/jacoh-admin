@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { KPICard } from '@/components/shared/kpi-card';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { DataTable, type Column } from '@/components/shared/data-table';
 import { OrgBadge } from '@/components/shared/org-badge';
 import { StatusBadge } from '@/components/shared/status-badge';
@@ -199,6 +201,17 @@ export default function CustomersPage() {
     },
   ];
 
+  const customerMetrics = useMemo(() => {
+    const byOrg: Record<string, number> = {};
+    for (const c of customers) {
+      byOrg[c.organization_id] = (byOrg[c.organization_id] || 0) + 1;
+    }
+    return {
+      total: customers.length,
+      byOrg,
+    };
+  }, [customers]);
+
   return (
     <div>
       <PageHeader
@@ -206,6 +219,50 @@ export default function CustomersPage() {
         subtitle="Read-only view of registered clientele across the three organizations"
         breadcrumbs={[{ label: 'People' }, { label: 'Customers' }]}
       />
+
+      {/* Clickable Division Customer KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <KPICard
+          title="Total Customers"
+          value={customerMetrics.total.toLocaleString()}
+          icon={<UserCheck className="w-5 h-5" />}
+          subtitle="Across all 3 divisions"
+          accentColor="#5A1A2E"
+          actionHint="Show All"
+          isActive={selectedOrgFilter === 'all'}
+          onClick={() => setSelectedOrgFilter('all')}
+        />
+        {orgs.slice(0, 3).map((org) => {
+          const count = customerMetrics.byOrg[org.organization_id] || 0;
+          const pct =
+            customerMetrics.total > 0
+              ? ((count / customerMetrics.total) * 100).toFixed(1)
+              : '0.0';
+          return (
+            <KPICard
+              key={org.organization_id}
+              title={org.org_name}
+              value={count.toLocaleString()}
+              icon={<OrgLogo orgCode={org.org_code} orgName={org.org_name} size="md" />}
+              subtitle={`${pct}% of customer base`}
+              accentColor={
+                org.org_code === 'HAIR'
+                  ? '#D4622B'
+                  : org.org_code === 'SHOE'
+                  ? '#A8556B'
+                  : '#2D6A4F'
+              }
+              actionHint="Filter"
+              isActive={selectedOrgFilter === org.organization_id}
+              onClick={() =>
+                setSelectedOrgFilter((prev) =>
+                  prev === org.organization_id ? 'all' : org.organization_id
+                )
+              }
+            />
+          );
+        })}
+      </div>
 
       {/* Filter and Search Bar */}
       <div className="mb-5 bg-white p-4 rounded-xl border border-[#E6DCD0] shadow-2xs">

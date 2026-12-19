@@ -1,20 +1,41 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import { PageHeader } from '@/components/shared/page-header';
+import { KPICard } from '@/components/shared/kpi-card';
 import { AppButton } from '@/components/shared/app-button';
 import { DataTable, type Column } from '@/components/shared/data-table';
 import { OrgBadge } from '@/components/shared/org-badge';
+import { OrgLogo } from '@/components/shared/org-logo';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { SearchInput } from '@/components/shared/search-input';
 import { FilterBar, type FilterGroup } from '@/components/shared/filter-bar';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import * as productService from '@/lib/services/product.service';
 import * as orgService from '@/lib/services/organization.service';
 import type { Product, Category, Organization } from '@/types';
 import { formatCurrency, calculateMargin } from '@/lib/utils';
 import { useAuth } from '@/lib/auth/context';
-import { Power, TrendingUp } from 'lucide-react';
+import {
+  Power,
+  TrendingUp,
+  Package,
+  CheckCircle2,
+  Archive,
+  Eye,
+  Tag,
+  Layers,
+  Boxes,
+  ArrowRight,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 interface ProductWithMeta extends Product {
@@ -40,6 +61,10 @@ export default function ProductsPage() {
   // Confirm Deactivate / Activate State
   const [confirmProduct, setConfirmProduct] = useState<Product | null>(null);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+
+  // Quick-View Product Sheet State
+  const [selectedProduct, setSelectedProduct] = useState<ProductWithMeta | null>(null);
+  const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
 
   // Sync global topbar org filter
   useEffect(() => {
@@ -251,11 +276,27 @@ export default function ProductsPage() {
       header: 'Actions',
       align: 'right',
       render: (p) => (
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedProduct(p);
+              setIsQuickViewOpen(true);
+            }}
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-[#5A1A2E] bg-[#FBF8F3] hover:bg-[#5A1A2E] hover:text-white border border-[#E6DCD0] transition-colors cursor-pointer"
+            title="Quick view product details"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>View</span>
+          </button>
           <AppButton
             variant={p.status === 'active' ? 'ghost' : 'secondary'}
             size="sm"
-            onClick={() => handleToggleStatus(p)}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleToggleStatus(p);
+            }}
             className={`h-8 px-2.5 text-xs font-semibold ${
               p.status === 'active'
                 ? 'text-[#B3382C] hover:bg-[#B3382C]/10'
@@ -271,6 +312,30 @@ export default function ProductsPage() {
     },
   ];
 
+  const productMetrics = useMemo(() => {
+    const scoped =
+      selectedOrgFilter === 'all'
+        ? products
+        : products.filter((p) => p.organization_id === selectedOrgFilter);
+    const activeCount = scoped.filter((p) => p.status === 'active').length;
+    const inactiveCount = scoped.filter((p) => p.status !== 'active').length;
+    const totalVariants = scoped.reduce((sum, p) => sum + p.variantCount, 0);
+    const avgMargin =
+      scoped.length > 0
+        ? (
+            scoped.reduce((sum, p) => sum + Number(calculateMargin(p.price, p.cost)), 0) /
+            scoped.length
+          ).toFixed(1)
+        : '0.0';
+    return {
+      total: scoped.length,
+      activeCount,
+      inactiveCount,
+      totalVariants,
+      avgMargin,
+    };
+  }, [products, selectedOrgFilter]);
+
   return (
     <div>
       <PageHeader
@@ -278,6 +343,51 @@ export default function ProductsPage() {
         subtitle="Centralized catalog oversight — activate or deactivate division products live"
         breadcrumbs={[{ label: 'Catalog' }, { label: 'Products / Services' }]}
       />
+
+      {/* Clickable Summary KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <KPICard
+          title="Total Catalog SKUs"
+          value={productMetrics.total.toLocaleString()}
+          icon={<Package className="w-5 h-5" />}
+          subtitle={`${productMetrics.totalVariants.toLocaleString()} total variants`}
+          accentColor="#5A1A2E"
+          actionHint="Show All"
+          isActive={selectedStatusFilter === 'all'}
+          onClick={() => setSelectedStatusFilter('all')}
+        />
+        <KPICard
+          title="Active Products"
+          value={productMetrics.activeCount.toLocaleString()}
+          icon={<CheckCircle2 className="w-5 h-5" />}
+          subtitle="Live on division storefronts"
+          accentColor="#2D6A4F"
+          actionHint="Filter"
+          isActive={selectedStatusFilter === 'active'}
+          onClick={() =>
+            setSelectedStatusFilter((prev) => (prev === 'active' ? 'all' : 'active'))
+          }
+        />
+        <KPICard
+          title="Inactive / Archived"
+          value={productMetrics.inactiveCount.toLocaleString()}
+          icon={<Archive className="w-5 h-5" />}
+          subtitle="Hidden from storefront"
+          accentColor="#8C6B5D"
+          actionHint="Filter"
+          isActive={selectedStatusFilter === 'inactive'}
+          onClick={() =>
+            setSelectedStatusFilter((prev) => (prev === 'inactive' ? 'all' : 'inactive'))
+          }
+        />
+        <KPICard
+          title="Avg Gross Margin"
+          value={`${productMetrics.avgMargin}%`}
+          icon={<TrendingUp className="w-5 h-5" />}
+          subtitle="Across scoped catalog SKUs"
+          accentColor="#D4622B"
+        />
+      </div>
 
       {/* Filter and Search Bar */}
       <div className="mb-5 bg-white p-4 rounded-xl border border-[#E6DCD0] shadow-2xs">
@@ -297,11 +407,137 @@ export default function ProductsPage() {
         keyField="product_id"
         isLoading={isLoading}
         pageSize={10}
+        onRowClick={(p) => {
+          setSelectedProduct(p);
+          setIsQuickViewOpen(true);
+        }}
         emptyState={{
           title: 'No products found',
           description: 'No catalog products match your search or filter criteria.',
         }}
       />
+
+      {/* Product Quick-View Sheet */}
+      <Sheet open={isQuickViewOpen} onOpenChange={setIsQuickViewOpen}>
+        <SheetContent className="bg-white border-[#E6DCD0] sm:max-w-lg p-0 flex flex-col h-full">
+          {selectedProduct && (
+            <>
+              <div className="p-6 border-b border-[#E6DCD0] bg-[#FBF8F3]">
+                <SheetHeader>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <OrgLogo
+                        orgCode={selectedProduct.orgCode}
+                        orgName={selectedProduct.orgName}
+                        size="lg"
+                        className="shadow-xs"
+                      />
+                      <div className="min-w-0">
+                        <SheetTitle className="text-base font-bold text-[#5A1A2E] leading-snug">
+                          {selectedProduct.name}
+                        </SheetTitle>
+                        <SheetDescription className="text-xs text-[#6B5A5F] mt-0.5 font-mono">
+                          SKU: {selectedProduct.sku}
+                        </SheetDescription>
+                      </div>
+                    </div>
+                    <StatusBadge status={selectedProduct.status} />
+                  </div>
+                </SheetHeader>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <OrgBadge orgCode={selectedProduct.orgCode} orgName={selectedProduct.orgName} size="md" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F5EFE6] text-[#5A1A2E] font-semibold">
+                    <Tag className="w-3 h-3 text-[#D4622B]" />
+                    {selectedProduct.categoryName}
+                  </span>
+                </div>
+
+                {/* Pricing & Margin Grid */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B5A5F]">Retail Price</p>
+                    <p className="text-sm font-extrabold text-[#5A1A2E] mt-1">
+                      {formatCurrency(selectedProduct.price)}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B5A5F]">Unit Cost</p>
+                    <p className="text-sm font-extrabold text-[#2B1A1F] mt-1">
+                      {formatCurrency(selectedProduct.cost)}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#E6DCD0]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#6B5A5F]">Gross Margin</p>
+                    <p className="text-sm font-extrabold text-[#2D6A4F] mt-1">
+                      {calculateMargin(selectedProduct.price, selectedProduct.cost)}%
+                    </p>
+                  </div>
+                </div>
+
+                {/* Metadata */}
+                <div className="p-4 rounded-xl border border-[#E6DCD0] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#6B5A5F] flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-[#D4622B]" />
+                      Variants Tracked
+                    </span>
+                    <span className="font-bold text-[#2B1A1F]">{selectedProduct.variantCount}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#6B5A5F] flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-[#5A1A2E]" />
+                      Brand / Division
+                    </span>
+                    <span className="font-bold text-[#2B1A1F]">{selectedProduct.brand || selectedProduct.orgName}</span>
+                  </div>
+                </div>
+
+                {selectedProduct.description && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B5A5F]">
+                      Description
+                    </p>
+                    <p className="text-xs text-[#2B1A1F] leading-relaxed bg-[#FBF8F3] p-3.5 rounded-xl border border-[#E6DCD0]/70">
+                      {selectedProduct.description}
+                    </p>
+                  </div>
+                )}
+
+                {/* Quick Navigation Shortcuts */}
+                <div className="pt-2 border-t border-[#E6DCD0]/70 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B5A5F]">
+                    Quick Navigate
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Link
+                      href="/inventory"
+                      onClick={() => setIsQuickViewOpen(false)}
+                      className="flex items-center justify-between p-3 rounded-xl border border-[#E6DCD0] hover:border-[#D4622B] hover:bg-[#FBF8F3] transition-colors font-bold text-[#5A1A2E]"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Boxes className="w-3.5 h-3.5 text-[#D4622B]" />
+                        Stock Levels
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    <Link
+                      href={`/organizations/${selectedProduct.organization_id}`}
+                      onClick={() => setIsQuickViewOpen(false)}
+                      className="flex items-center justify-between p-3 rounded-xl border border-[#E6DCD0] hover:border-[#D4622B] hover:bg-[#FBF8F3] transition-colors font-bold text-[#5A1A2E]"
+                    >
+                      <span>Division Profile</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
 
       {/* Confirm Deactivate / Activate Dialog */}
       <ConfirmDialog
