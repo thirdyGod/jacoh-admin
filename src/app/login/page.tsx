@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,6 +18,7 @@ import {
   Smartphone,
   Info,
   Lock,
+  CheckCircle2,
 } from 'lucide-react';
 
 const loginSchema = z.object({
@@ -35,6 +36,9 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [totpRequired, setTotpRequired] = useState(false);
+  const [totpDigits, setTotpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const [isVerified, setIsVerified] = useState(false);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [lockSecondsLeft, setLockSecondsLeft] = useState(0);
 
@@ -57,7 +61,7 @@ export default function LoginPage() {
     if (reason === 'idle') {
       setInfoMessage('You were signed out due to inactivity.');
     } else if (reason === 'expired') {
-      setInfoMessage('Please sign in to access the administrator portal.');
+      setInfoMessage('Please sign in to continue.');
     }
   }, []);
 
@@ -103,20 +107,97 @@ export default function LoginPage() {
     setCapsLockOn(e.getModifierState('CapsLock'));
   };
 
+  const handleDigitChange = (index: number, rawValue: string) => {
+    const cleaned = rawValue.replace(/\D/g, '');
+    if (!cleaned) {
+      setTotpDigits((prev) => {
+        const next = [...prev];
+        next[index] = '';
+        return next;
+      });
+      return;
+    }
+
+    if (cleaned.length > 1) {
+      const chars = cleaned.slice(0, 6).split('');
+      setTotpDigits((prev) => {
+        const next = [...prev];
+        for (let i = 0; i < 6; i++) {
+          next[i] = chars[i] ?? (i >= index ? '' : next[i]);
+        }
+        return next;
+      });
+      const focusIdx = Math.min(5, chars.length - 1);
+      digitRefs.current[focusIdx]?.focus();
+      return;
+    }
+
+    setTotpDigits((prev) => {
+      const next = [...prev];
+      next[index] = cleaned;
+      return next;
+    });
+    if (index < 5) {
+      digitRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleDigitKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace') {
+      if (!totpDigits[index] && index > 0) {
+        e.preventDefault();
+        setTotpDigits((prev) => {
+          const next = [...prev];
+          next[index - 1] = '';
+          return next;
+        });
+        digitRefs.current[index - 1]?.focus();
+      }
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      digitRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      digitRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleDigitPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    e.preventDefault();
+    const chars = pasted.split('');
+    setTotpDigits([
+      chars[0] ?? '',
+      chars[1] ?? '',
+      chars[2] ?? '',
+      chars[3] ?? '',
+      chars[4] ?? '',
+      chars[5] ?? '',
+    ]);
+    digitRefs.current[Math.min(5, chars.length - 1)]?.focus();
+  };
+
   const onSubmit = async (data: LoginFormData) => {
-    if (isLockedOut) return;
+    if (isLockedOut || isVerified) return;
     setIsLoading(true);
     setErrorMessage(null);
     setInfoMessage(null);
+    const totpValue = totpDigits.join('').trim() || undefined;
     try {
-      const result = await login(data.accessCode, data.totpCode?.trim() || undefined);
+      const result = await login(data.accessCode, totpValue, {
+        delayRedirectMs: 1200,
+        onVerified: () => setIsVerified(true),
+      });
       if (!result.success) {
+        setIsVerified(false);
         setErrorMessage(result.error || 'Authentication failed');
         if (result.lockedUntil && result.lockedUntil > Date.now()) {
           setLockedUntil(result.lockedUntil);
         }
       }
     } catch {
+      setIsVerified(false);
       setErrorMessage('An unexpected error occurred. Please try again.');
     } finally {
       setIsLoading(false);
@@ -230,27 +311,27 @@ export default function LoginPage() {
         <div className="relative z-10 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
           {/* Thin divider */}
           <div className="flex items-center gap-4 mb-6">
-            <div className="flex-1 h-px bg-white/10" />
-            <span className="text-[10px] font-semibold tracking-[0.2em] text-[#F6DCCB]/40 uppercase">
+            <div className="flex-1 h-px bg-white/15" />
+            <span className="text-xs font-semibold tracking-[0.22em] text-[#F6DCCB]/60 uppercase">
               Organizations
             </span>
-            <div className="flex-1 h-px bg-white/10" />
+            <div className="flex-1 h-px bg-white/15" />
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             {orgs.map((org, i) => (
               <div
                 key={org.name}
-                className="flex items-center gap-3 group"
+                className="flex items-center gap-4 group"
                 style={{ animationDelay: `${0.4 + i * 0.08}s` }}
               >
                 <OrgLogo
                   orgCode={org.code}
                   orgName={org.name}
-                  size="md"
-                  className="shadow-sm ring-1 ring-white/20 group-hover:scale-105 transition-transform"
+                  size="xl"
+                  className="shadow-md ring-1 ring-white/25 group-hover:scale-105 transition-transform"
                 />
-                <span className="text-white/80 text-sm font-medium group-hover:text-white transition-colors">
+                <span className="text-white/90 text-lg font-semibold tracking-tight group-hover:text-white transition-colors">
                   {org.name}
                 </span>
               </div>
@@ -337,30 +418,17 @@ export default function LoginPage() {
 
           {/* Heading block */}
           <div
-            className="mb-9 animate-fade-in-up"
+            className="mb-7 animate-fade-in-up"
             style={{ animationDelay: '0.15s' }}
           >
-            {/* Eyebrow */}
-            <div className="flex items-center gap-2 mb-3">
-              <div
-                className="w-5 h-0.5 rounded-full"
-                style={{ background: '#D4622B' }}
-              />
-              <span
-                className="text-[11px] font-bold tracking-[0.18em] uppercase"
-                style={{ color: '#D4622B' }}
-              >
-                Administrator Portal
-              </span>
-            </div>
             <h2
               className="text-3xl font-black tracking-tight leading-tight"
               style={{ color: '#2B1A1F' }}
             >
-              Welcome back
+              Executive Access
             </h2>
             <p className="text-sm mt-1.5" style={{ color: '#7A6870' }}>
-              Sign in to manage your organizations
+              Verify your identity to manage your organizations
             </p>
           </div>
 
@@ -400,8 +468,34 @@ export default function LoginPage() {
             </div>
           )}
 
+          {/* Verified Match Banner */}
+          {isVerified && (
+            <div
+              className="mb-5 p-4 rounded-xl flex items-start gap-3 text-xs animate-fade-in-up"
+              style={{
+                background: 'rgba(45,106,79,0.10)',
+                border: '1px solid rgba(45,106,79,0.30)',
+                color: '#1F5A3F',
+              }}
+            >
+              <CheckCircle2 className="w-4.5 h-4.5 shrink-0 mt-0.5 text-[#2D6A4F]" />
+              <div className="space-y-0.5">
+                <p className="font-bold text-sm leading-snug">
+                  {totpRequired
+                    ? 'Access code & authentication matched'
+                    : 'Access code verified'}
+                </p>
+                <p className="leading-snug opacity-85">
+                  {totpRequired
+                    ? 'Vault unlocked — redirecting to dashboard…'
+                    : 'Opening dashboard…'}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Error Banner */}
-          {errorMessage && !isLockedOut && (
+          {errorMessage && !isLockedOut && !isVerified && (
             <div
               className="mb-5 p-4 rounded-xl flex items-start gap-3 text-sm animate-fade-in-up"
               style={{
@@ -444,7 +538,7 @@ export default function LoginPage() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
-                  disabled={isLockedOut}
+                  disabled={isLockedOut || isVerified}
                   {...register('accessCode')}
                   onKeyDown={handleCapsCheck}
                   onKeyUp={handleCapsCheck}
@@ -481,43 +575,74 @@ export default function LoginPage() {
               )}
             </div>
 
-            {/* Optional 2FA Authenticator Code (shown when ADMIN_TOTP_SECRET is configured) */}
+            {/* Vault-Style 6-Digit Authenticator Code (shown when ADMIN_TOTP_SECRET is configured) */}
             {totpRequired && (
-              <div className="space-y-1.5">
-                <label
-                  className="block text-xs font-bold tracking-wide uppercase"
-                  style={{ color: '#5A1A2E' }}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label
+                    className="flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase"
+                    style={{ color: '#5A1A2E' }}
+                  >
+                    <Smartphone className="w-3.5 h-3.5 text-[#D4622B]" />
+                    Authenticator Code (2FA)
+                  </label>
+                  <span
+                    className="text-[10px] font-bold tracking-wider uppercase"
+                    style={{ color: isVerified ? '#2D6A4F' : '#8A7570' }}
+                  >
+                    {isVerified ? 'Unlocked' : 'Vault PIN'}
+                  </span>
+                </div>
+
+                {/* Recessed Vault Housing */}
+                <div
+                  className="rounded-2xl p-2.5 flex items-center justify-between gap-1.5 transition-all duration-300"
+                  style={{
+                    background: isVerified ? 'rgba(45,106,79,0.08)' : '#F5EFE6',
+                    border: isVerified
+                      ? '1.5px solid rgba(45,106,79,0.45)'
+                      : '1.5px solid #DFD2C3',
+                    boxShadow: 'inset 0 2px 6px rgba(43,26,31,0.10)',
+                  }}
                 >
-                  Authenticator Code (2FA)
-                </label>
-                <div className="relative">
-                  <Smartphone
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4"
-                    style={{ color: '#A8908A' }}
-                  />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    disabled={isLockedOut}
-                    {...register('totpCode')}
-                    placeholder="000000"
-                    className="w-full h-12 pl-10 pr-4 rounded-xl text-sm font-mono tracking-[0.35em] transition-all duration-200 outline-none disabled:opacity-60"
-                    style={{
-                      background: '#FFFFFF',
-                      border: '1.5px solid #E6DCD0',
-                      color: '#2B1A1F',
-                    }}
-                    onFocus={e => {
-                      e.target.style.border = '1.5px solid #D4622B';
-                      e.target.style.boxShadow = '0 0 0 3px rgba(212,98,43,0.12)';
-                    }}
-                    onBlur={e => {
-                      e.target.style.border = '1.5px solid #E6DCD0';
-                      e.target.style.boxShadow = 'none';
-                    }}
-                  />
+                  {totpDigits.map((digit, idx) => (
+                    <React.Fragment key={idx}>
+                      {idx === 3 && (
+                        <div
+                          className="w-1.5 h-1.5 rounded-full shrink-0 mx-0.5 transition-colors"
+                          style={{
+                            backgroundColor: isVerified ? '#2D6A4F' : '#D4622B',
+                            opacity: 0.75,
+                          }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <input
+                        ref={(el) => {
+                          digitRefs.current[idx] = el;
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                        maxLength={6}
+                        disabled={isLockedOut || isVerified}
+                        value={digit}
+                        onChange={(e) => handleDigitChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleDigitKeyDown(idx, e)}
+                        onPaste={handleDigitPaste}
+                        placeholder="•"
+                        aria-label={`Authenticator digit ${idx + 1}`}
+                        className={`w-full h-12 rounded-xl text-center font-mono text-lg font-black transition-all duration-200 outline-none select-none disabled:opacity-90 ${
+                          isVerified
+                            ? 'bg-[#2D6A4F] text-white border-[#2D6A4F] shadow-sm'
+                            : digit
+                            ? 'bg-[#2B1A1F] text-[#F6DCCB] border-[#5A1A2E] shadow-inner'
+                            : 'bg-white text-[#2B1A1F] border-[#DFD2C3] placeholder:text-[#C4B5A5]'
+                        } border-[1.5px] focus:border-[#D4622B] focus:ring-2 focus:ring-[#D4622B]/30`}
+                      />
+                    </React.Fragment>
+                  ))}
                 </div>
               </div>
             )}
@@ -526,30 +651,42 @@ export default function LoginPage() {
             <div className="pt-1">
               <button
                 type="submit"
-                disabled={isLoading || isLockedOut}
-                className="w-full h-12 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                disabled={isLoading || isLockedOut || isVerified}
+                className="w-full h-12 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.98] disabled:cursor-not-allowed"
                 style={{
-                  background: isLoading
+                  background: isVerified
+                    ? 'linear-gradient(135deg, #2D6A4F 0%, #3E8E68 100%)'
+                    : isLoading
                     ? '#6E2239'
                     : 'linear-gradient(135deg, #5A1A2E 0%, #C0521F 100%)',
-                  boxShadow: isLoading
+                  boxShadow: isVerified
+                    ? '0 4px 16px rgba(45,106,79,0.35)'
+                    : isLoading
                     ? 'none'
                     : '0 4px 16px rgba(90,26,46,0.35), 0 1px 3px rgba(90,26,46,0.2)',
+                  opacity: isLockedOut ? 0.6 : 1,
                 }}
                 onMouseEnter={e => {
-                  if (!isLoading) {
+                  if (!isLoading && !isVerified && !isLockedOut) {
                     (e.currentTarget as HTMLButtonElement).style.boxShadow =
                       '0 6px 22px rgba(90,26,46,0.45), 0 2px 6px rgba(90,26,46,0.25)';
                     (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-1px)';
                   }
                 }}
                 onMouseLeave={e => {
-                  (e.currentTarget as HTMLButtonElement).style.boxShadow =
-                    '0 4px 16px rgba(90,26,46,0.35), 0 1px 3px rgba(90,26,46,0.2)';
+                  if (!isVerified) {
+                    (e.currentTarget as HTMLButtonElement).style.boxShadow =
+                      '0 4px 16px rgba(90,26,46,0.35), 0 1px 3px rgba(90,26,46,0.2)';
+                  }
                   (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)';
                 }}
               >
-                {isLoading ? (
+                {isVerified ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    Vault Unlocked · Opening Portal…
+                  </>
+                ) : isLoading ? (
                   <>
                     <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
                       <circle

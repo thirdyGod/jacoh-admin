@@ -5,10 +5,19 @@ import { useRouter, usePathname } from 'next/navigation';
 import type { AuthSession } from '@/types';
 import * as authService from '@/lib/services/auth.service';
 
+interface LoginOptions {
+  delayRedirectMs?: number;
+  onVerified?: () => void;
+}
+
 interface AuthContextType {
   session: AuthSession | null;
   isLoading: boolean;
-  login: (accessCode: string, totpCode?: string) => Promise<authService.LoginResult>;
+  login: (
+    accessCode: string,
+    totpCode?: string,
+    options?: LoginOptions,
+  ) => Promise<authService.LoginResult>;
   logout: (reason?: 'idle' | 'expired') => Promise<void>;
   selectedOrgId: string | null;
   setSelectedOrgId: (orgId: string | null) => void;
@@ -58,9 +67,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [session, isLoading, pathname, router]);
 
   const login = useCallback(
-    async (accessCode: string, totpCode?: string) => {
+    async (accessCode: string, totpCode?: string, options?: LoginOptions) => {
       const res = await authService.login(accessCode, totpCode);
       if (res.success && res.session) {
+        options?.onVerified?.();
+        if (options?.delayRedirectMs && options.delayRedirectMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, options.delayRedirectMs));
+        }
         setSession(res.session);
         router.push('/dashboard');
         return res;
