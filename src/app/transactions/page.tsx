@@ -229,14 +229,12 @@ export default function TransactionsPage() {
       header: 'View',
       align: 'right',
       render: (t) => (
-        <Link href={`/transactions/${t.transaction_id}`}>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#D4622B] hover:text-[#BF5422] p-1.5 rounded-lg hover:bg-[#F6DCCB]/30 transition-colors"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>Review</span>
-          </button>
+        <Link
+          href={`/transactions/${encodeURIComponent(t.transaction_id)}`}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[#D4622B] hover:text-[#BF5422] p-1.5 rounded-lg hover:bg-[#F6DCCB]/30 transition-colors cursor-pointer"
+        >
+          <Eye className="w-3.5 h-3.5" />
+          <span>Review</span>
         </Link>
       ),
     },

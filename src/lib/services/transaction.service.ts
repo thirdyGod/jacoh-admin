@@ -5,11 +5,22 @@ export async function getTransactions(): Promise<Transaction[]> {
   return store.getTransactions();
 }
 
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export async function getTransactionById(id: string): Promise<TransactionWithDetails | undefined> {
-  const t = store.getTransactions().find(t => t.transaction_id === id);
+  const decodedId = safeDecode(id);
+  const t = store.getTransactions().find(
+    t => t.transaction_id === id || t.transaction_id === decodedId,
+  );
   if (!t) return undefined;
 
-  const items = store.getTransactionItems().filter(i => i.transaction_id === id);
+  const items = store.getTransactionItems().filter(i => i.transaction_id === t.transaction_id);
   const orgs = store.getOrganizations();
   const customers = store.getCustomers();
   const users = store.getUsers();

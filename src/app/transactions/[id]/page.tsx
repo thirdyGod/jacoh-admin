@@ -36,7 +36,16 @@ interface ItemWithDetails {
 export default function TransactionDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const id = params?.id as string;
+  const rawId = Array.isArray(params?.id) ? params.id[0] : (params?.id as string | undefined);
+  const id = rawId
+    ? (() => {
+        try {
+          return decodeURIComponent(rawId);
+        } catch {
+          return rawId;
+        }
+      })()
+    : '';
 
   const [transaction, setTransaction] = useState<TransactionWithDetails | null>(null);
   const [itemsWithDetails, setItemsWithDetails] = useState<ItemWithDetails[]>([]);

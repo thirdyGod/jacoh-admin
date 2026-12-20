@@ -37,7 +37,16 @@ import { toast } from 'sonner';
 export default function OrganizationDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const id = params?.id as string;
+  const rawId = Array.isArray(params?.id) ? params.id[0] : (params?.id as string | undefined);
+  const id = rawId
+    ? (() => {
+        try {
+          return decodeURIComponent(rawId);
+        } catch {
+          return rawId;
+        }
+      })()
+    : '';
 
   const [org, setOrg] = useState<Organization | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
